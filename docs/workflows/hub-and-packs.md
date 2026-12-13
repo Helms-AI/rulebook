@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T22:55:00Z"
-stale_after: "2027-06-11T22:55:00Z"
+  at: "2026-12-13T23:00:00Z"
+stale_after: "2027-06-11T23:00:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -96,6 +96,8 @@ When `hub_browse`, `hub_store`, `hub_subscribe`, `hub_extend`, or `hub_sync` res
 5. **Cloneless Remote Stream (`lib/transports/`)** — streams `rulebook-hub.json`, `packs/*.json`, `rules/**/*.md`, and `policies/*.json` directly into memory (`sourceType: "stream"`) with **zero `git clone`** on disk across 8 remote schemes (`github`, `gist`, `gitlab`, `ssh`, `gdrive`, `s3`, `r2`, `https`), falling back to `~/.config/rulebook/cache/<hub>` only for `file://` or explicit `--transport git` remotes.
 
 ## Cloneless Multi-Provider Streaming Transports
+
+Provider adapters validate response fields before creating snapshots or continuing writes. The synchronous worker bridge gives each operation a private reply channel, checks its reply and closes the channel even after a timeout. A timeout leaves the remote outcome uncertain. Check remote state before repeating a write.
 
 The snapshot builder checks JSON document shapes before normalizing a hub. It preserves policy diagnostics alongside valid entries. The snapshot includes indexes for packs, rules and policies. Rulebook can rebuild these indexes from serialized entries when crossing worker boundaries. Without a provider revision, the same file paths and contents yield the same revision regardless of arrival order.
 

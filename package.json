@@ -25,7 +25,7 @@
     "dev:codex": "node tools/dev.mjs codex",
     "dev:antigravity": "node tools/dev.mjs antigravity",
     "pretypecheck": "npm run build:runtime",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && node --experimental-strip-types tools/check-architecture.mts",
     "pretest:typed": "npm run build:runtime",
     "test:typed": "node --experimental-strip-types --test test/*.test.mts",
     "precoverage": "npm run build:runtime",
