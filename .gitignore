@@ -8,3 +8,4 @@ site/.wrangler/
 site/.wrangler-ci.json
 site/.hallmark/
 lib/compiled/
+coverage/

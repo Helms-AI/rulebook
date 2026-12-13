@@ -86,7 +86,7 @@ interface ExecRequest {
 test('exec provider reports invalid, uninitialized, and global-only outcomes', t => {
   const home = mkdtempSync(join(tmpdir(), 'rulebook-spi-exec-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const env = { HOME: home, PATH: process.env['PATH'], RULEBOOK_HOME: join(home, 'settings') };
+  const env = { HOME: home, PATH: process.env['PATH'], NODE_V8_COVERAGE: process.env['NODE_V8_COVERAGE'], RULEBOOK_HOME: join(home, 'settings') };
   function request(input: string | ExecRequest): string {
     const proc = spawnSync(process.execPath, [resolve('scripts/spi-provider.mjs')], {
       encoding: 'utf8', cwd: home, env, input: typeof input === 'string' ? input : JSON.stringify(input),

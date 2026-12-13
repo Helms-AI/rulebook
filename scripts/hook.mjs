@@ -25,17 +25,17 @@ function parseCliArgs(argv = process.argv.slice(2)) {
   return { event, harness };
 }
 
-function readStdinSafe() {
-  try {
-    if (process.stdin.isTTY) return '';
-    return fs.readFileSync(0, 'utf8').trim();
-  } catch {
-    return '';
-  }
+/** @returns {Promise<string>} */
+async function readHookInput() {
+  if (process.stdin.isTTY) return '';
+  process.stdin.setEncoding('utf8');
+  let text = '';
+  for await (const chunk of process.stdin) text += chunk;
+  return text.trim();
 }
 
-function parseHookInput({ strict = false } = {}) {
-  const raw = readStdinSafe();
+async function parseHookInput({ strict = false } = {}) {
+  const raw = await readHookInput();
   if (!raw) return {};
   try {
     return JSON.parse(raw);
@@ -124,8 +124,8 @@ function formatPreToolReason(verdict) {
   return `Policy guard "${verdict.provider || 'policy-guard@1'}" enforced decision "${verdict.decision}"`;
 }
 
-function main({ event, harness }) {
-  const payload = parseHookInput({ strict: event === 'pre-tool' });
+async function main({ event, harness }) {
+  const payload = await parseHookInput({ strict: event === 'pre-tool' });
   const cwd = payload.cwd || process.cwd();
   const repoRoot = resolveRepoRoot(cwd);
 
@@ -228,13 +228,13 @@ function main({ event, harness }) {
 
 const { event, harness } = parseCliArgs();
 try {
-  main({ event, harness });
+  await main({ event, harness });
 } catch (err) {
   if (event === 'pre-tool') {
     // PreToolUse MUST fail closed so unexpected hook/provider errors never silently allow unsafe actions
     emitPreToolDecision(harness, 'deny', `PreToolUse hook failed closed: ${err?.message || String(err)}`);
-    process.exit(0);
+    process.exitCode = 0;
   }
   // SessionStart & PostToolUse fail open on unexpected internal errors to avoid deadlocking sessions
-  process.exit(0);
+  process.exitCode = 0;
 }

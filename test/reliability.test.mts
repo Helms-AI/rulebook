@@ -17,7 +17,7 @@ function project(t: TestContext): Fixture {
   mkdirSync(join(root, '.git'));
   function execute(success: boolean, args: string[]): string {
     const result = spawnSync(process.execPath, [entry, ...args], {
-      cwd: root, encoding: 'utf8', env: { HOME: root, PATH: process.env['PATH'] },
+      cwd: root, encoding: 'utf8', env: { HOME: root, PATH: process.env['PATH'], NODE_V8_COVERAGE: process.env['NODE_V8_COVERAGE'] },
     });
     assert.equal(result.status, success ? 0 : 1, result.stdout + result.stderr);
     return result.stdout + result.stderr;

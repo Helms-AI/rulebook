@@ -576,6 +576,8 @@ function validateRuleFrontmatter(data, relPath = '<rule>') {
 }
 
 
+// @ts-check
+/** @import {BraceGroup, ExpansionLimits, Expansion, GlobDiagnostics, PathAnalysis, NormalizedGlob, AntigravityGlobs, GlobImportOptions, GlobInput, CanonicalPaths} from './glob-contracts.d.mts' */
 // Glob validation, brace expansion (respecting Claude Code's DoS budget),
 // and Antigravity glob normalization (`**/` prefixing, no braces, comma-string).
 
@@ -585,6 +587,7 @@ const CLAUDE_BRACE_MAX_BYTES = 4 * 1024 * 1024;
 /**
  * Find the first top-level `{a,b}` brace group in a pattern, respecting backslash escapes.
  * Returns null if no unescaped comma-containing brace group exists.
+ * @param {string} pattern @returns {BraceGroup | null}
  */
 function findBraceGroup(pattern) {
   let depth = 0;
@@ -620,6 +623,7 @@ function findBraceGroup(pattern) {
   return null;
 }
 
+/** @param {string} content @returns {string[]} */
 function splitTopLevelCommas(content) {
   const parts = [];
   let current = '';
@@ -646,9 +650,11 @@ function splitTopLevelCommas(content) {
 
 /**
  * Validate glob syntax for cross-harness hazards (unclosed `[` brackets, unclosed `{` braces, empty patterns).
+ * @param {unknown} pattern @returns {GlobDiagnostics}
  */
 function validateGlobSyntax(pattern) {
   const errors = [];
+  /** @type {string[]} */
   const warnings = [];
 
   if (typeof pattern !== 'string' || !pattern.trim()) {
@@ -701,6 +707,7 @@ function validateGlobSyntax(pattern) {
 
 /**
  * Expand `{a,b}` brace groups in a single pattern with strict pattern/byte limits.
+ * @param {string} pattern @param {ExpansionLimits} [limits] @returns {Expansion}
  */
 function expandBraces(
   pattern,
@@ -722,8 +729,9 @@ function expandBraces(
   let totalBytes = 0;
   let exceededBudget = false;
 
-  while (queue.length > 0) {
+  while (true) {
     const current = queue.shift();
+    if (current === undefined) break;
     const group = findBraceGroup(current);
     if (!group) {
       expanded.push(current);
@@ -769,9 +777,11 @@ function expandBraces(
 /**
  * Analyze a full `paths` array against Claude Code's combined brace-expansion budget
  * (1,000 expanded patterns and 4 MiB shared across all brace-containing patterns in one rule).
+ * @param {CanonicalPaths} paths @returns {PathAnalysis}
  */
 function analyzeClaudePaths(paths) {
   const errors = [];
+  /** @type {string[]} */
   const warnings = [];
   let braceExpandedPatterns = 0;
   let braceExpandedBytes = 0;
@@ -818,7 +828,9 @@ function analyzeClaudePaths(paths) {
 // - Strip leading `/` (root-anchored Claude syntax; warn that Antigravity matches against absolute paths)
 // - Prefix workspace-relative directory paths (containing `/`) with `**/` unless already starting with `**/`.
 // - Keep bare filename globs like `*.ts` or `Makefile` untouched.
+/** @param {string} pattern @returns {NormalizedGlob} */
 function normalizeSingleAntigravityGlob(pattern) {
+  /** @type {string[]} */
   const warnings = [];
   let p = pattern.trim();
   if (p.startsWith('./')) p = p.slice(2);
@@ -837,9 +849,11 @@ function normalizeSingleAntigravityGlob(pattern) {
 // - Expands `{a,b}` braces into separate patterns
 // - Prefixes workspace-relative directory paths with `**/`
 // - Deduplicates patterns preserving order
+/** @param {CanonicalPaths} paths @returns {AntigravityGlobs} */
 function toAntigravityGlobs(paths) {
   const result = [];
   const seen = new Set();
+  /** @type {string[]} */
   const warnings = [];
   const errors = [];
 
@@ -869,6 +883,7 @@ function toAntigravityGlobs(paths) {
 
 // Parse a comma-separated Antigravity/Cursor glob string into a canonical paths array,
 // stripping redundant leading `**/` on multi-segment workspace paths when migrating.
+/** @param {GlobInput} rawGlobs @param {GlobImportOptions} [options] @returns {CanonicalPaths} */
 function fromCommaGlobs(rawGlobs, { stripLeadingGlobstar = false } = {}) {
   const list = Array.isArray(rawGlobs)
     ? rawGlobs.flatMap((item) => splitTopLevelCommas(String(item)))

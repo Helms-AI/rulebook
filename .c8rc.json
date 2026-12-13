@@ -1,0 +1,12 @@
+{
+  "all": true,
+  "check-coverage": true,
+  "lines": 82,
+  "statements": 82,
+  "functions": 91,
+  "branches": 68,
+  "include": ["lib/**/*.mjs", "lib/**/*.mts", "scripts/**/*.mjs", "scripts/**/*.mts"],
+  "exclude": ["lib/compiled/**"],
+  "extension": [".mjs", ".mts"],
+  "reporter": ["text", "json-summary", "lcovonly"]
+}

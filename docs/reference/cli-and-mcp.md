@@ -6,8 +6,8 @@ status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T19:08:00Z"
-stale_after: "2027-06-11T19:08:00Z"
+  at: "2026-12-13T20:30:00Z"
+stale_after: "2027-06-11T20:30:00Z"
 ---
 
 # CLI & MCP Reference
@@ -83,7 +83,7 @@ Run `node scripts/rulebook.mjs impact --hub rulebook-global-hub --rule global/se
 | MCP Tool | CLI Command | Key Arguments & Behavior |
 | :--- | :--- | :--- |
 | `rulebook_open_dashboard` | `dashboard [--port <n>] [--tab network\|hubs\|rules\|workspaces] [--hub <name>] [--no-open] [--json]` | Open the interactive **Rulebook Network Dashboard** (`ui://rulebook/dashboard.html` SEP-1865 MCP App in Antigravity side-pane & **Plugins > Rulebook** sidebar, plus live local `http://127.0.0.1` browser view with automatic `GET /api/events` SSE streaming for Claude Code, Codex, and CLI) visualizing all hubs, packs, inheritance edges, canonical rules, executable policies, workspaces, and harness projections |
-| `rulebook_dashboard_watch` | *(SEP-1865 app-only)* | App-only (`visibility: ["app"]`) OS `fs.watch` live-update stream for the embedded SEP-1865 Studio (`since_revision`, `timeout_ms`); wakes automatically with a fresh snapshot whenever any Rulebook config, hub, pack, rule, policy, or projection file changes on disk |
+| `rulebook_dashboard_watch` | *(SEP-1865 app-only)* | App-only (`visibility: ["app"]`) OS `fs.watch` live-update stream for the embedded SEP-1865 Studio (`since_revision`, `timeout_ms`); wakes automatically with a fresh snapshot whenever any Rulebook config, hub, pack, rule, policy, or projection file changes on disk. An outstanding watch completes even when the caller finishes writing to stdin. |
 | `optimize` | `optimize [--global] [--repo <r>...] [--directory <d>...] [--hub <h>...] [--staged] [--check]` | Unified wizard analyzer across `rules`, `storage`, `hubs`, and `policies`; automatically consults `~/.config/rulebook/registry.json`, defaults to `cwd`, supports 1..N `repos` (paths or logical names) and recursive `directories`, and returns a 0–100 scorecard, token/byte savings, Quick Wins, structural choices, and semantic review packets |
 | `optimize_rules` | `optimize rules [--global] [--repo <r>...] [--directory <d>...]` | Detect cross-scope (`global` ↔ `project`) & intra-scope exact duplicates, shared `# Heading` section double-loading, near-duplicates, no-op hub overrides, dead/over-broad globs, oversized `always` rules, weak `on-demand` descriptions, and BOM/CRLF drift |
 | `optimize_rule_storage` | `optimize storage [--global] [--repo <r>...] [--directory <d>...] [--keep-backups <n>] [--max-age-days <d>]` | Prune old backup snapshots, orphaned remote git hub clones (`cache/`), untracked `rules/hub/` files, stale `.manifest.json` entries, outdated embedded `.rules/sync.mjs`, incomplete `.rules/.gitignore`, legacy v1/v2 configs, unmanaged native files, and `config.harnesses` vs `harness-discovery@1` drift |

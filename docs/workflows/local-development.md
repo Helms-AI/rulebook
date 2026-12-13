@@ -6,15 +6,15 @@ status: stable
 tags: [development, testing, mcp, hot-reload, packaging, pre-commit, hooks, website]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T19:00:00Z"
-stale_after: "2027-06-11T19:00:00Z"
+  at: "2026-12-13T20:00:00Z"
+stale_after: "2027-06-11T20:00:00Z"
 ---
 
 # Local Development & Zero-Install Testing
 
 ## Typed regression tests
 
-Use Node 24 and run `npm ci` in the repository root for development. Run `npm run build:runtime` to compile the typed analysis module to ESM for environments without native TypeScript support. Vendoring performs this step automatically. Node 24 can run the source directly. Run `npm run typecheck` for strict checking of the new TypeScript modules and `npm run test:typed` for the CLI regression suite. Run `npm run coverage` to exercise both the existing JavaScript tests and the TypeScript tests and measure the executed runtime under `lib/` and `scripts/`. The website, hooks, and Studio need separate checks. Runtime installations require no development dependencies.
+Use Node 24 and run `npm ci` in the repository root for development. Run `npm run build:runtime` to compile the typed analysis module to ESM for environments without native TypeScript support. Vendoring performs this step automatically. Node 24 can run the source directly. Run `npm run typecheck` for strict checking of the new TypeScript modules and `npm run test:typed` for the CLI regression suite. Run `npm run coverage` to exercise both the existing JavaScript tests and the TypeScript tests and measure all source modules in `lib/` and `scripts/`, including unexecuted files. Compiled duplicates are excluded. CI requires at least 82% lines and statements, 91% functions and 68% branches. Glob conversion, governance, transactions, simulation and SPI dispatch must reach 100% on every metric. Inspect `coverage/lcov.info` for uncovered branches. These floors protect the current baseline as coverage grows. The website, hooks, and Studio need separate checks. Runtime installations require no development dependencies.
 
 Rulebook ships a zero-dependency local development harness (`tools/dev.mjs`) and dual MCP manifests so you can develop, test, and smoke-check live repository code across all three agent harnesses without overwriting an installed marketplace copy.
 

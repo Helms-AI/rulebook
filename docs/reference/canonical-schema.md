@@ -6,8 +6,8 @@ status: stable
 tags: [schema, frontmatter, config, globs, specification]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T19:08:00Z"
-stale_after: "2027-06-11T19:08:00Z"
+  at: "2026-12-13T20:15:00Z"
+stale_after: "2027-06-11T20:15:00Z"
 ---
 
 # Canonical Schema & Frontmatter
@@ -84,6 +84,8 @@ Because Antigravity scans `.agents/rules/` only 1 level deep (and Claude skills 
 Duplicate slugs within local rules (or within non-overridden hub rules) are rejected during planning.
 
 ## Glob Validation & Antigravity Normalization (`lib/globs.mjs`)
+
+The standalone and plugin engines share the same strictly checked glob implementation. Expansion limits count UTF-8 bytes and preserve the original pattern on overflow.
 
 Write standard repo-relative globs in `paths:` (e.g. `src/api/**/*.{ts,tsx}`):
 
