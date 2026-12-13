@@ -12,6 +12,7 @@ const required = [
   'lib/frontmatter.mjs',
   'lib/globs.mjs',
   'lib/governance.mjs',
+  'lib/guard-provider.mjs',
   'lib/harness-registry.mjs',
   'lib/hub-catalog.mjs',
   'lib/hub-resolution.mjs',

@@ -79,6 +79,9 @@
     "lib/transports/worker.mjs",
     "lib/transports/snapshot.mjs",
     "lib/transports/types.mjs",
+    "lib/spi-provider.mjs",
+    "scripts/spi-policy-guard.mjs",
+    "scripts/spi-provider.mjs",
     "scripts/**/*.mts",
     "test/**/*.mts",
     "tools/**/*.mts"

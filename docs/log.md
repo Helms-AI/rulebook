@@ -3,6 +3,7 @@
 ## 2026-12-13
 
 - Updated GitHub links and setup examples for the repositories now owned by Helms-AI. The installed marketplace alias remains `ryanhelms`.
+- Typed the [SPI providers](getting-started/overview.md), reused context projection plans and added a policy guard mutation and coverage gate.
 
 - Updated [installation instructions](getting-started/quickstart.md) and [vendoring guidance](workflows/local-development.md#marketplace-vendoring-vendorjson) to use `Helms-AI/marketplace`. The install alias remains `ryanhelms`.
 
