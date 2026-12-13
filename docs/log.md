@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Added [subscription recovery](workflows/hub-and-packs.md#subscription-recovery), typed [automatic bootstrap](workflows/global-and-migration.md#automatic-bootstrap) and raised runtime coverage floors.
+
 - Typed [hub pull results](workflows/hub-and-packs.md#pack-resolution-and-pull-recovery) and [audit findings](workflows/projections-and-ci.md#deterministic-static-audit-hazards), identified stale empty locks and corrected invalid mode reports.
 
 - Added [iterative hub traversal](workflows/hub-and-packs.md#dependency-traversal-and-policy-selection), single-snapshot catalog search and coverage for shared policies and 5,000 ancestors.

@@ -6,8 +6,8 @@ status: stable
 tags: [global, migration, brownfield, cursor, execpolicy]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:15:00Z"
-stale_after: "2027-06-11T23:15:00Z"
+  at: "2026-12-13T23:40:00Z"
+stale_after: "2027-06-11T23:40:00Z"
 ---
 
 # Global Scope & Brownfield Migration
@@ -117,3 +117,7 @@ node scripts/rulebook.mjs migrate --repo . --apply --remove-legacy
 - [Centralized Hubs & Packs](hub-and-packs.md) — Connecting global or project scope to a shared hub
 - [Projections, Budgets & CI](projections-and-ci.md) — `managed-section` blocks, budgets, and static audit checks
 - [CLI & MCP Reference](../reference/cli-and-mcp.md) — `rules_init`, `rules_migrate`, `rules_audit`, and environment variables
+
+## Automatic bootstrap
+
+Automatic initialization checks workspace exclusions and the organization of the origin remote. A different remote does not supply a missing origin URL. Existing installations can absorb direct edits in both scopes. A failed optional provider registration does not prevent other providers or the project from initializing.

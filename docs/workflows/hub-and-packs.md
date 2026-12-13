@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:35:00Z"
-stale_after: "2027-06-11T23:35:00Z"
+  at: "2026-12-13T23:40:00Z"
+stale_after: "2027-06-11T23:40:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -241,3 +241,7 @@ Hub repositories distribute **both** Markdown rules (`rules/**/*.md`) and execut
 - [Global Scope & Brownfield Migration](global-and-migration.md) — Subscribing `~/.config/rulebook/` global scope to a centralized hub
 - [Quickstart](../getting-started/quickstart.md) — End-to-end subscribe, pull, and audit walkthrough
 - [CLI & MCP Reference](../reference/cli-and-mcp.md) — Full parameters for `hub_init`, `hub_extend`, `hub_register`, `hub_browse`, `hub_store`, `hub_subscribe`, `hub_sync`, and `rules_explain`
+
+## Subscription recovery
+
+Subscribe, unsubscribe and reorder share a typed store. Project configuration, local hub paths and the ignore file participate in one journaled update. A later subscription operation recovers interrupted writes before loading the configuration. Global changes use a separate journal. Registration and pulling follow the subscription commit. If pulling fails, correct the selection or remote and retry the pull. A rule already provided by a selected pack is removed from explicit includes regardless of input order.
