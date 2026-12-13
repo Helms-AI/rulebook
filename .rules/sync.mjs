@@ -3,21 +3,23 @@
 // Self-contained rulebook sync script (zero dependencies, Node 18+).
 // Usage: node .rules/sync.mjs [--check] [--force]
 import fs from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 // @ts-check
 
 
-/** @import {Replacement, StoragePort, FileStorage, FileBody, FileChange} from './transaction-contracts.mts' */
+/** @import {Replacement, StoragePort, FileStorage, FileBody, FileChange, FileBatch} from './transaction-contracts.mts' */
 
 /**
  * Each replace must be atomic for one key. Never overwrite a concurrent edit during recovery.
  * @template K,V
  * @param {StoragePort<K,V>} store
  * @param {readonly Replacement<K,V>[]} changes
+ * @param {(change: Replacement<K,V>) => void} [onWrite]
  * @returns {void}
  */
-function applyReplacements(store, changes) {
+function applyReplacements(store, changes, onWrite) {
   /** @type {Replacement<K,V>[]} */
   const applied = [];
   try {
@@ -27,6 +29,7 @@ function applyReplacements(store, changes) {
       if (!store.equal(before, store.read(key))) throw new Error('Concurrent edit before write: ' + String(key));
       store.replace(key, after);
       applied.push(change);
+      onWrite?.(change);
     }
     for (const { key, after } of applied) {
       if (!store.equal(after, store.read(key))) throw new Error('Verification failed: ' + String(key));
@@ -63,9 +66,15 @@ function createFileStorage(modes) {
       const stage = fs.mkdtempSync(path.join(parent, '.rulebook-stage-'));
       const temp = path.join(stage, 'replacement');
       try {
-        fs.writeFileSync(temp, content, 'utf8');
-        const mode = modes.get(file);
-        if (mode !== undefined) fs.chmodSync(temp, mode);
+        const fd = fs.openSync(temp, 'wx');
+        try {
+          fs.writeFileSync(fd, content, 'utf8');
+          const mode = modes.get(file);
+          if (mode !== undefined) fs.fchmodSync(fd, mode);
+          fs.fsyncSync(fd);
+        } finally {
+          fs.closeSync(fd);
+        }
         fs.renameSync(temp, file);
       } finally {
         fs.rmSync(stage, { recursive: true, force: true });
@@ -77,9 +86,9 @@ function createFileStorage(modes) {
 /**
  * @param {ReadonlyMap<string, FileBody>} desired
  * @param {ReadonlyMap<string, FileBody>} originals
- * @returns {void}
+ * @returns {FileBatch}
  */
-function commitFiles(desired, originals) {
+function prepareFileBatch(desired, originals) {
   /** @type {FileChange[]} */
   const changes = [];
   /** @type {Map<string, number>} */
@@ -91,7 +100,180 @@ function commitFiles(desired, originals) {
     const before = original === undefined ? fileStorage.read(key) : original;
     changes.push({ key, before, after });
   }
+  return { fileStorage, modes, changes };
+}
+
+/**
+ * @param {ReadonlyMap<string, FileBody>} desired
+ * @param {ReadonlyMap<string, FileBody>} originals
+ * @returns {void}
+ */
+function commitFiles(desired, originals) {
+  const { fileStorage, changes } = prepareFileBatch(desired, originals);
   applyReplacements(fileStorage, changes);
+}
+
+
+// @ts-check
+
+
+
+
+
+/** @import {Journal, JournalLocation, RecoveryEntry, WriteObserver} from './journal-contracts.mjs' */
+/** @import {FileBody, FileChange} from './transaction-contracts.mts' */
+
+/** @param {FileBody} body @returns {string} */
+function fileDigest(body) {
+  return body === null ? 'absent' : createHash('sha256').update(body).digest('hex');
+}
+
+/**
+ * A checkout cannot supply a journal. Keep local recovery data in private user state.
+ * @param {string} directory
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {JournalLocation}
+ */
+function journalLocation(directory, env = process.env) {
+  let ancestor = path.resolve(directory);
+  while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
+  const scope = path.join(fs.realpathSync(ancestor), path.relative(ancestor, path.resolve(directory)));
+  const state = path.join(env['HOME'] || env['USERPROFILE'] || os.homedir(), '.local', 'state', 'rulebook', 'transactions');
+  return { scope, file: path.join(state, fileDigest(scope) + '.json') };
+}
+
+/** @param {unknown} value @returns {value is RecoveryEntry} */
+function isRecoveryEntry(value) {
+  return typeof value === 'object' && value !== null &&
+    'key' in value && typeof value.key === 'string' && path.isAbsolute(value.key) &&
+    'before' in value && (typeof value.before === 'string' || value.before === null) &&
+    'afterDigest' in value && typeof value.afterDigest === 'string' && /^(absent|[a-f0-9]{64})$/.test(value.afterDigest) &&
+    'mode' in value && (value.mode === null || (typeof value.mode === 'number' &&
+      Number.isInteger(value.mode) && value.mode >= 0 && value.mode <= 0o777));
+}
+
+/** @param {unknown} value @param {string} scope @returns {value is Journal} */
+function isJournal(value, scope) {
+  return typeof value === 'object' && value !== null && 'scope' in value && value.scope === scope &&
+    'version' in value && value.version === 1 &&
+    'id' in value && typeof value.id === 'string' && /^[0-9a-f-]{36}$/.test(value.id) &&
+    'pid' in value && typeof value.pid === 'number' && Number.isSafeInteger(value.pid) && value.pid > 0 &&
+    'entries' in value && Array.isArray(value.entries) && value.entries.every(isRecoveryEntry);
+}
+
+/** @param {JournalLocation} location @returns {Journal} */
+function readJournal({ scope, file }) {
+  /** @type {unknown} */
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!isJournal(data, scope)) throw new Error('Invalid recovery journal: ' + file);
+  return data;
+}
+
+/** @param {string} file @param {Journal} journal @returns {void} */
+function publishJournal(file, journal) {
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const staging = path.join(dir, journal.id + '.tmp');
+  const fd = fs.openSync(staging, 'wx', 0o600);
+  try {
+    fs.writeFileSync(fd, JSON.stringify(journal));
+    fs.fsyncSync(fd);
+    // Linking publishes a complete record without overwriting another live writer.
+    fs.linkSync(staging, file);
+  } finally {
+    fs.closeSync(fd);
+    fs.unlinkSync(staging);
+  }
+}
+
+/** @param {number} pid @returns {boolean} */
+function writerRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ESRCH') return false;
+    throw error;
+  }
+}
+
+/**
+ * Claim recovery for a specific journal generation. A second crash leaves a stale claim,
+ * so a new worker follows the claim chain and takes the next exclusive link.
+ * @param {JournalLocation} location
+ * @param {Journal} original
+ * @returns {string[]}
+ */
+function claimRecovery(location, original) {
+  /** @type {string[]} */
+  const claims = [];
+  let owner = original;
+  while (true) {
+    if (writerRunning(owner.pid)) throw new Error('Rulebook transaction in progress: ' + location.scope);
+    const file = location.file + '.' + owner.id;
+    if (claims.includes(file)) throw new Error('Cyclic recovery claims: ' + location.file);
+    claims.push(file);
+    if (!fs.existsSync(file)) {
+      publishJournal(file, { ...original, entries: [], id: randomUUID(), pid: process.pid });
+      return claims;
+    }
+    owner = readJournal({ file, scope: location.scope });
+  }
+}
+
+/**
+ * @param {JournalLocation} location
+ * @param {boolean} [check]
+ * @returns {void}
+ */
+function recoverFiles(location, check = false) {
+  if (!fs.existsSync(location.file)) return;
+  if (check) throw new Error('Pending Rulebook transaction. Run sync to recover: ' + location.scope);
+  const journal = readJournal(location);
+  const claims = claimRecovery(location, journal);
+  try {
+    if (readJournal(location).id !== journal.id) throw new Error('Transaction changed during recovery');
+    /** @type {Map<string, number>} */
+    const modes = new Map();
+    const storage = createFileStorage(modes);
+    /** @type {FileChange[]} */
+    const undo = [];
+    for (const { key, before, afterDigest, mode } of [...journal.entries].reverse()) {
+      const current = storage.read(key);
+      if (current === before) continue;
+      if (fileDigest(current) !== afterDigest) throw new Error('Concurrent edit during recovery: ' + key);
+      if (mode !== null) modes.set(key, mode);
+      undo.push({ key, before: current, after: before });
+    }
+    applyReplacements(storage, undo);
+    fs.unlinkSync(location.file);
+  } finally {
+    for (const file of claims.reverse()) fs.rmSync(file, { force: true });
+  }
+}
+
+/**
+ * @param {JournalLocation} location
+ * @param {ReadonlyMap<string, FileBody>} desired
+ * @param {ReadonlyMap<string, FileBody>} originals
+ * @param {WriteObserver} [onWrite]
+ * @returns {void}
+ */
+function commitDurably(location, desired, originals, onWrite) {
+  const { changes, modes, fileStorage } = prepareFileBatch(desired, originals);
+  const pending = changes.filter(change => change.before !== change.after);
+  if (!pending.length) return;
+  const entries = pending.map(({key, before, after}) => ({
+    key, before, afterDigest: fileDigest(after), mode: modes.get(key) ?? null,
+  }));
+  publishJournal(location.file, { version: 1, scope: location.scope, id: randomUUID(), pid: process.pid, entries });
+  try {
+    applyReplacements(fileStorage, pending, onWrite);
+  } catch (error) {
+    if (!(error instanceof AggregateError)) fs.unlinkSync(location.file);
+    throw error;
+  }
+  fs.unlinkSync(location.file);
 }
 
 
@@ -3853,9 +4035,9 @@ function planProjections(repoRoot, change = null, registry = defaultHarnessRegis
  * @param {CanonicalChange} change
  * @returns {void}
  */
-function commitCanonicalChange(base, change) {
+function commitCanonicalChange(base, change, env = process.env) {
   const file = resolveInside(base, change.relPath);
-  commitFiles(new Map([[file, change.content]]), new Map([[file, change.before]]));
+  commitDurably(journalLocation(base, env), new Map([[file, change.content]]), new Map([[file, change.before]]));
   if (change.content === null) removeEmptyParentDirs(path.dirname(file), [base]);
 }
 
@@ -3920,10 +4102,12 @@ function claudeShimConflicts(root, previous, { rulesShim, rootShim, absorb = fal
 // Compile and write (or check) all projections for a repository.
 function applySync(repoRoot, { check = false, force = false } = {}) {
   const root = path.resolve(repoRoot);
+  recoverFiles(journalLocation(rulesDir(root)), check);
   return synchronizeProject(root, planProjections(root), { check, force });
 }
 
 function checkProjectPlan(root, plan) {
+  recoverFiles(journalLocation(rulesDir(root)), true);
   return synchronizeProject(root, plan, { check: true });
 }
 
@@ -4082,7 +4266,7 @@ function synchronizeProject(root, plan, { check = false, force = false, change =
     }
     for (const dest of pruned) desired.set(resolveInside(root, dest), null);
     if (manifestChanged) desired.set(manifestFile, nextManifestContent);
-    commitFiles(desired, originals);
+    commitDurably(journalLocation(base), desired, originals);
     const boundaries = [root, ...['.claude', '.agents', '.codex', '.cursor', '.github', '.windsurf'].map(d => path.join(root, d))];
     for (const dest of pruned) removeEmptyParentDirs(path.dirname(resolveInside(root, dest)), boundaries);
     if (change?.content === null) removeEmptyParentDirs(path.dirname(resolveInside(base, change.relPath)), [base]);
@@ -4105,13 +4289,14 @@ function synchronizeProject(root, plan, { check = false, force = false, change =
 
 // Build a self-contained zero-dependency `.rules/sync.mjs` script by bundling the core pure ESM files.
 function buildEmbeddedSyncScript(libDir) {
-  const files = ['transaction.mjs', 'governance.mjs', 'frontmatter.mjs', 'globs.mjs', 'config.mjs', 'harness-registry.mjs', 'adapters.mjs', 'policy.mjs', 'compiler.mjs'];
+  const files = ['transaction.mjs', 'journal.mjs', 'governance.mjs', 'frontmatter.mjs', 'globs.mjs', 'config.mjs', 'harness-registry.mjs', 'adapters.mjs', 'policy.mjs', 'compiler.mjs'];
   const header = [
     '#!/usr/bin/env node',
     `// rulebook-sync-version: ${PLUGIN_VERSION}`,
     '// Self-contained rulebook sync script (zero dependencies, Node 18+).',
     '// Usage: node .rules/sync.mjs [--check] [--force]',
     "import fs from 'node:fs';",
+    "import { createHash, randomUUID } from 'node:crypto';",
     "import os from 'node:os';",
     "import path from 'node:path';",
     '',
@@ -4177,6 +4362,7 @@ function initRepo(
   } = {},
 ) {
   const root = path.resolve(repoRoot);
+  recoverFiles(journalLocation(rulesDir(root)), dryRun);
   const existingCfg = loadConfig(root);
   const now = new Date().toISOString();
   const cfg = normalizeConfig({
@@ -4263,6 +4449,7 @@ function upsertRule(
   { name, mode, description, paths, harnesses, priority, id, overrides, locked, lifecycle, body, sync = true, force = false },
 ) {
   const root = path.resolve(repoRoot);
+  recoverFiles(journalLocation(rulesDir(root)));
   const relPath = normalizeRuleRelPath(name);
   const absPath = resolveInside(rulesDir(root), relPath);
 
@@ -4328,6 +4515,7 @@ function upsertRule(
 // Remove a canonical rule from `.rules/` and prune its generated projections via sync.
 function removeRule(repoRoot, name, { sync = true } = {}) {
   const root = path.resolve(repoRoot);
+  recoverFiles(journalLocation(rulesDir(root)));
   const relPath = normalizeRuleRelPath(name);
   const absPath = resolveInside(rulesDir(root), relPath);
 

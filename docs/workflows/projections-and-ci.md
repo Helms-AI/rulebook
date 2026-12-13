@@ -6,8 +6,8 @@ status: stable
 tags: [architecture, projections, budgets, audit, ci, pre-commit]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T20:35:00Z"
-stale_after: "2027-06-11T20:35:00Z"
+  at: "2026-12-13T21:00:00Z"
+stale_after: "2027-06-11T21:00:00Z"
 ---
 
 # Projections, Budgets & CI
@@ -18,7 +18,11 @@ Rulebook compiles `.rules/` into native files for every enabled harness without 
 
 Project and global projection sync compare planned file content with the last read before replacement. Each replacement is staged on the destination filesystem, renamed into place and verified. Synchronized rule edits and removals join the same batch as projections and the manifest. A caught write or verification failure triggers reverse-order restoration. If a changed file no longer matches the value written by Rulebook, recovery leaves it alone and reports an incomplete rollback.
 
-Each batch covers one scope. Hub downloads, configuration initialization and other operations outside that batch have separate lifecycles. Recovery uses in-memory copies and cannot survive termination of the process. After an interruption, inspect `sync --check` and review any hand edits before rerunning sync.
+Each batch covers one scope. Hub downloads, configuration initialization and other operations outside that batch have separate lifecycles. Before changing any files, sync writes a private recovery journal under `~/.local/state/rulebook/transactions/`. The journal holds previous contents, file modes and expected output hashes. The local state filesystem must support hard links. Rulebook removes the journal after a successful batch or a complete rollback. Treat it as private data while it exists.
+
+After a process interruption, `sync --check` reports the pending transaction without changing files. Run `sync` again as the same user in the same scope. Rulebook checks that the writer has stopped, restores the previous state, and then plans a fresh sync. An interrupted canonical edit may need to be submitted again. Embedded sync follows the same protocol.
+
+If an affected file differs from both expected states, recovery stops before restoring any files. Save the independent changes separately, restore the expected contents, rerun sync and reconcile the saved edits. A live writer or unreadable journal also stops recovery. The protocol covers local process termination. It does not coordinate multiple machines or guarantee recovery from disk failure.
 
 ## Ownership Safety & Pruning
 
