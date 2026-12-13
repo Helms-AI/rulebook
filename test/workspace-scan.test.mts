@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {realpathSync,mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import os from 'node:os';
+import fs from 'node:fs';
 import {homeWorkspaces} from '../lib/workspace-scan.mjs';
 import {buildRulebookDashboardSnapshot,loadDashboardBundleState} from '../lib/dashboard.mjs';
 import {collectUiWatchSpecs} from '../lib/watcher.mjs';
@@ -12,7 +13,10 @@ test('snapshot and watch discovery agree on bounded home scans, isolated homes a
   const root=realpathSync(mkdtempSync(join(tmpdir(),'workspace-scan-')));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   const env={HOME:root,HARNESS_SPI_HOME:join(root,'spi')};
+  const reads=t.mock.method(fs,'readdirSync');
   assert.deepEqual(homeWorkspaces(env),[]);
+  assert.equal(reads.mock.callCount(),1,'missing GitHub directory ends the scan');
+  reads.mock.restore();
   const projects=['single','org/repo','org/repo/too-deep','.hidden/repo','org/.private','other/project'];
   for(const name of projects){
     const dir=join(root,'GitHub',name,'.rules');
@@ -23,9 +27,10 @@ test('snapshot and watch discovery agree on bounded home scans, isolated homes a
   writeFileSync(join(root,'GitHub','note'),'file');
   for(const name of ['.claude','.codex','.gemini','.config/rulebook']) mkdirSync(join(root,name),{recursive:true});
   const fallback=t.mock.method(os,'homedir',()=>join(root,'missing'));
-  assert.deepEqual(homeWorkspaces({USERPROFILE:root}),['single','org/repo','other/project'].map(n=>join(root,'GitHub',n)).sort());
-  fallback.mock.mockImplementation(()=>root);
   const expected=['single','org/repo','other/project'].map(n=>join(root,'GitHub',n)).sort();
+  assert.deepEqual(homeWorkspaces({USERPROFILE:root}).sort(),expected);
+  assert.deepEqual(homeWorkspaces({HOME:root,USERPROFILE:join(root,'other')}).sort(),expected);
+  fallback.mock.mockImplementation(()=>root);
   for(const vars of [env,{USERPROFILE:root},{}]) assert.deepEqual(homeWorkspaces(vars).sort(),expected);
   assert.deepEqual(homeWorkspaces({...env,RULEBOOK_HOME:root}),[]);
   const explicit=join(root,'GitHub','.hidden','repo');
