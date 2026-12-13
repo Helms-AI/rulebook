@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 const required = [
   'lib/adapters.mjs',
   'lib/analysis.mjs',
+  'lib/auditor.mjs',
   'lib/config-decode.mjs',
   'lib/docs.mjs',
   'lib/frontmatter.mjs',
@@ -11,6 +12,7 @@ const required = [
   'lib/harness-registry.mjs',
   'lib/hub-catalog.mjs',
   'lib/hub-resolution.mjs',
+  'lib/hub-pull.mjs',
   'lib/hub-decode.mjs',
   'lib/hub-git.mjs',
   'lib/hub-graph.mjs',
