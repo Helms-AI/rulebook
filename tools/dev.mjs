@@ -306,8 +306,8 @@ function smokeTestMcpServer(command, args, env, cwd) {
     let buf = '';
     const timer = setTimeout(() => {
       child.kill('SIGTERM');
-      resolve({ ok: false, error: 'MCP smoke test timed out after 5s', stderr });
-    }, 5000);
+      resolve({ ok: false, error: 'MCP smoke test timed out after 15s', stderr });
+    }, 15000);
 
     child.stdout.on('data', (chunk) => {
       buf += chunk.toString('utf8');

@@ -17,11 +17,22 @@ import {
 } from '../lib/policy.mjs';
 import { evaluatePolicyGuardPipeline } from '../lib/spi-port.mjs';
 
+import {configShape,configText} from '../lib/config-decode.mjs';
+/** @import * as H from '../lib/hook-contracts.mjs' */
+/** @import {Evaluator,Evaluation,Decision} from '../lib/guard-contracts.mjs' */
+const toolInput=configShape({
+  command:configText,CommandLine:configText,url:configText,Url:configText,method:configText,
+  file_path:configText,Path:configText,path:configText,TargetFile:configText,
+});
+/** @type {import('../lib/config-contracts.mjs').Decoder<H.Event>} */
+const validEvent=configShape({cwd:configText,tool:configText,tool_name:configText,tool_input:toolInput,input:toolInput});
+
+/** @param {string[]} [argv] @returns {H.Arguments} */
 function parseCliArgs(argv = process.argv.slice(2)) {
-  const [event, ...rest] = argv;
+  const [event="", ...rest] = argv;
   let harness = 'claude';
   const hIdx = rest.indexOf('--harness');
-  if (hIdx !== -1 && rest[hIdx + 1]) harness = rest[hIdx + 1];
+  if (hIdx !== -1) harness = rest[hIdx + 1] || harness;
   return { event, harness };
 }
 
@@ -34,19 +45,24 @@ async function readHookInput() {
   return text.trim();
 }
 
+/** @param {H.ParseOptions} [options] @returns {Promise<H.Event>} */
 async function parseHookInput({ strict = false } = {}) {
   const raw = await readHookInput();
   if (!raw) return {};
   try {
-    return JSON.parse(raw);
+    /** @type {unknown} */
+    const data=JSON.parse(raw);
+    if(!validEvent(data)) throw new Error('Unexpected hook fields');
+    return data;
   } catch (err) {
     if (strict) {
-      throw new Error(`Invalid hook JSON payload: ${err.message}`);
+      throw new Error(`Invalid hook JSON payload: ${err instanceof Error ? err.message : String(err)}`);
     }
     return {};
   }
 }
 
+/** @param {string} harness @param {string} eventName @param {string} text @returns {void} */
 function emitContext(harness, eventName, text) {
   if (!text) return;
   if (harness === 'claude') {
@@ -63,6 +79,7 @@ function emitContext(harness, eventName, text) {
   }
 }
 
+/** @param {string} harness @param {Decision|'prompt'} decision @param {string} reason @returns {void} */
 function emitPreToolDecision(harness, decision, reason) {
   const normalized = decision === 'prompt' ? 'ask' : decision;
   if (normalized !== 'deny' && normalized !== 'ask') return;
@@ -81,6 +98,7 @@ function emitPreToolDecision(harness, decision, reason) {
   }
 }
 
+/** @param {string} repoRoot @returns {Evaluator} */
 function createLocalPolicyEvaluator(repoRoot) {
   return (op, params) => {
     const loaded = loadEffectivePolicies({ repoRoot });
@@ -91,9 +109,9 @@ function createLocalPolicyEvaluator(repoRoot) {
       return { decision: 'allow', reason: null, ruleId: null };
     }
     const evalRes =
-      op === 'evaluate-command'
+      op === 'evaluate-command' && params.command
         ? evaluateCommandAgainstPolicies(params.command, loaded.policies)
-        : op === 'evaluate-network'
+        : op === 'evaluate-network' && params.url
           ? evaluateNetworkAgainstPolicies(params.url, loaded.policies)
           : null;
     if (!evalRes || !evalRes.matched) {
@@ -109,6 +127,7 @@ function createLocalPolicyEvaluator(repoRoot) {
   };
 }
 
+/** @param {Evaluation['verdict']} verdict @returns {string} */
 function formatPreToolReason(verdict) {
   if (verdict.failClosed) {
     return verdict.reason || 'Policy guard pipeline failed closed';
@@ -124,13 +143,14 @@ function formatPreToolReason(verdict) {
   return `Policy guard "${verdict.provider || 'policy-guard@1'}" enforced decision "${verdict.decision}"`;
 }
 
+/** @param {H.Arguments} args @returns {Promise<void>} */
 async function main({ event, harness }) {
   const payload = await parseHookInput({ strict: event === 'pre-tool' });
   const cwd = payload.cwd || process.cwd();
   const repoRoot = resolveRepoRoot(cwd);
 
   if (event === 'session-start') {
-    if (process.env.RULEBOOK_NO_AUTO_BOOTSTRAP === '1') return;
+    if (process.env['RULEBOOK_NO_AUTO_BOOTSTRAP'] === '1') return;
     const isGit = fs.existsSync(path.join(repoRoot, '.git'));
     const res = bootstrapRulebook({
       scope: 'both',
@@ -141,7 +161,7 @@ async function main({ event, harness }) {
       point: 'session-start',
       repoRoot: isGit ? repoRoot : null,
     });
-    const messages = [res.notification, nudge.shouldNudge ? nudge.text : null].filter(Boolean);
+    const messages = ['notification' in res ? res.notification : null, nudge.shouldNudge ? nudge.text : null].filter(Boolean);
     if (messages.length > 0) emitContext(harness, 'SessionStart', messages.join('\n'));
     return;
   }
@@ -175,7 +195,7 @@ async function main({ event, harness }) {
         repoRoot: info.scope === 'project' ? repoRoot : null,
         targetFiles: [target],
       });
-      if (res.notification) messages.push(res.notification);
+      if ('notification' in res && res.notification) messages.push(res.notification);
     }
     const editNudge = evaluateLifecycleNudge({
       point: 'post-edit',
@@ -204,7 +224,7 @@ async function main({ event, harness }) {
       op = 'evaluate-network';
       params = { url: String(url), method: String(input.method || 'GET'), harness };
     }
-    if (!op) return;
+    if (!op || !params) return;
 
     const pipelineRes = evaluatePolicyGuardPipeline({
       op,
@@ -232,7 +252,7 @@ try {
 } catch (err) {
   if (event === 'pre-tool') {
     // PreToolUse MUST fail closed so unexpected hook/provider errors never silently allow unsafe actions
-    emitPreToolDecision(harness, 'deny', `PreToolUse hook failed closed: ${err?.message || String(err)}`);
+    emitPreToolDecision(harness, 'deny', `PreToolUse hook failed closed: ${err instanceof Error ? err.message : String(err)}`);
     process.exitCode = 0;
   }
   // SessionStart & PostToolUse fail open on unexpected internal errors to avoid deadlocking sessions

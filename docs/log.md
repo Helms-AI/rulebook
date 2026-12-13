@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Documented [optimizer strategies](workflows/optimization-and-hygiene.md#how-optimization-decisions-work), conservative deduplication, recoverable section extraction and the higher [coverage floors](workflows/local-development.md#typed-regression-tests).
+
 - Typed the [SPI providers](getting-started/overview.md), reused context projection plans and added a policy guard mutation and coverage gate.
 
 - Updated [installation instructions](getting-started/quickstart.md) and [vendoring guidance](workflows/local-development.md#marketplace-vendoring-vendorjson) to use `Helms-AI/marketplace`. The install alias remains `ryanhelms`.
