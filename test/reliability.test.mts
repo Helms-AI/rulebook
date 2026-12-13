@@ -150,3 +150,21 @@ test('read-only simulation and impact use local snapshots without syncing', t =>
   assert.match(reject('simulate', '--harness', 'invalid'), /not enabled/);
   assert.equal(statSync(manifest).mtimeMs, timestamp);
 });
+
+test('lifecycle metadata survives edits and offline checks enforce relationships', t => {
+  const { root, run, reject } = project(t);
+  run('init', '--embed-sync');
+  const args = ['--mode', 'always', '--body', 'Managed rule'];
+  run('upsert', 'feature', ...args, '--owner', 'Team', '--requires', 'core', '--review-after', '2020-01-01');
+  run('upsert', 'feature', ...args);
+  const file = join(root, '.rules/feature.md');
+  assert.match(readFileSync(file, 'utf8'), /owner: Team/);
+  assert.match(run('audit'), /review due/);
+  assert.match(reject('remove', 'core'), /missing required rule/);
+  assert.match(reject('upsert', 'core', ...args, '--requires', 'feature'), /cyclic requires/);
+  assert.match(reject('upsert', 'bad', ...args, '--status', 'unknown'), /invalid status/);
+  writeFileSync(file, '---\nmode: always\nrequires: [missing]\n---\nExample');
+  const offline = spawnSync(process.execPath, ['.rules/sync.mjs', '--check'], { cwd: root, encoding: 'utf8' });
+  assert.equal(offline.status, 1);
+  assert.match(offline.stderr, /missing required rule/);
+});

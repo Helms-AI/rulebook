@@ -6,8 +6,8 @@ status: stable
 tags: [schema, frontmatter, config, globs, specification]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T15:00:00Z"
-stale_after: "2027-06-11T15:00:00Z"
+  at: "2026-12-13T19:08:00Z"
+stale_after: "2027-06-11T19:08:00Z"
 ---
 
 # Canonical Schema & Frontmatter
@@ -22,7 +22,7 @@ Managed sections preserve text outside their markers. Repair incomplete or repea
 
 ## Canonical Rule Frontmatter (`lib/frontmatter.mjs`)
 
-Rulebook enforces a strict allowlist of 9 YAML frontmatter keys (`ALLOWED_RULE_KEYS`). Unknown keys fail validation and block `sync`.
+Rulebook enforces a strict allowlist of 17 YAML frontmatter keys (`ALLOWED_RULE_KEYS`). Unknown keys fail validation and block `sync`.
 
 | Key | Type | Required | Constraints & Behavior |
 | :--- | :--- | :--- | :--- |
@@ -34,6 +34,25 @@ Rulebook enforces a strict allowlist of 9 YAML frontmatter keys (`ALLOWED_RULE_K
 | `priority` | `integer` | Optional | Sort order for `mode: always` rules in `AGENTS.md` (default `50`, ascending; tie-broken alphabetically by `relPath`) |
 | `overrides` | `string` | Optional | Target hub rule replaced by this higher-precedence rule: `"hub/<hub>/<relPath>"` (repo local or later hub) or `"<parent-hub>/<relPath>"` (child hub shorthand) |
 | `locked` | `boolean` | Optional | Policy lock (default `false`); blocks downstream child hubs and repositories from excluding (`locked_rule_excluded`), overriding (`locked_rule_override_attempt`), or locally modifying (`locked_rule_tampered`) the rule |
+
+### Lifecycle and relationships
+
+All eight fields are optional. The same names are accepted by `rules_upsert` and `hub_store`. In the CLI use `upsert` or `hub store` with the flags below. Existing metadata survives edits that omit these fields. To remove a field, edit the canonical file and synchronize.
+
+| Frontmatter | CLI flag | Meaning |
+| --- | --- | --- |
+| `owner` | `--owner` | Person or team responsible for reviews |
+| `rationale` | `--rationale` | Reason for the rule |
+| `status` | `--status` | `active` or `deprecated` |
+| `review_after` | `--review-after` | Review date, YYYY-MM-DD in UTC |
+| `expires_at` | `--expires-at` | Expiration date, YYYY-MM-DD in UTC |
+| `requires` | `--requires` | IDs that must be present in the resolved scope |
+| `conflicts_with` | `--conflicts-with` | IDs that cannot coexist in the resolved scope |
+| `supersedes` | `--supersedes` | Older IDs that should be reviewed if still active |
+
+Use arrays for IDs in Markdown and MCP, or comma-separated IDs in CLI flags. Relationships use the explicit ID or flattened slug. The compiler checks the active set after hub overrides, separately for each scope, before harness filtering. Missing dependencies, cycles and declared conflicts prevent sync. Relationships do not change trigger modes or automatically load a dependency. An overdue review, expiration, deprecation or still-active superseded rule raises a warning and keeps the rule in effect. Use explicit hub overrides for replacement.
+
+Refresh any older embedded compiler with `init --embed-sync` before adding these fields.
 
 ### Example Canonical Rule
 

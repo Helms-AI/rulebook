@@ -141,6 +141,15 @@ function splitCsv(val) {
   return String(val).split(',').map((s) => s.trim()).filter(Boolean);
 }
 
+function lifecycleOptions(flags) {
+  return {
+    owner: flags.owner, status: flags.status, rationale: flags.rationale,
+    review_after: flags['review-after'], expires_at: flags['expires-at'],
+    requires: splitCsv(flags.requires), conflicts_with: splitCsv(flags['conflicts-with']),
+    supersedes: splitCsv(flags.supersedes),
+  };
+}
+
 function printJson(value, ok = true) {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
   if (!ok) process.exitCode = 1;
@@ -170,6 +179,7 @@ function usage() {
       '  rulebook optimize [rules|storage|hubs|policies|apply] [--global] [--repo <path-or-name>...] [--directory <dir>...] [--hub <name>...] [--staged] [--check] [--safe-only] [--action <id>...] [--dry-run]',
       '  rulebook list [--global | --repo <dir>]',
       '  rulebook read <name> [--global | --repo <dir>]',
+      '  Rule metadata for upsert and hub store: --owner, --rationale, --status, --review-after, --expires-at, --requires, --conflicts-with, --supersedes',
       '  rulebook upsert <name> --mode <always|glob|on-demand|manual> [--global | --repo <dir>] [--description <text>] [--path <glob>...] [--overrides <hub/path>] [--locked] [--harness <name>...] [--priority <n>] [--body <text> | --body-stdin]',
       '  rulebook remove <name> [--global | --repo <dir>]',
       '  rulebook migrate [--repo <dir>] [--apply] [--remove-legacy] [--harnesses ...]',
@@ -366,6 +376,7 @@ async function handleHubCli(rest) {
       priority: flags.priority !== undefined ? Number.parseInt(String(flags.priority), 10) : undefined,
       id: flags.id,
       overrides: flags.overrides,
+      lifecycle: lifecycleOptions(flags),
       locked: flags.locked !== undefined ? Boolean(flags.locked) : undefined,
       body,
       pack: Array.isArray(flags.pack) ? flags.pack[0] : flags.pack ?? null,
@@ -815,6 +826,7 @@ async function main() {
       priority: flags.priority !== undefined ? Number.parseInt(String(flags.priority), 10) : undefined,
       id: flags.id,
       overrides: flags.overrides,
+      lifecycle: lifecycleOptions(flags),
       locked: flags.locked !== undefined ? Boolean(flags.locked) : undefined,
       body,
       sync: !flags['no-sync'],

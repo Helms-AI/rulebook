@@ -6,8 +6,8 @@ status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T19:00:00Z"
-stale_after: "2027-06-11T19:00:00Z"
+  at: "2026-12-13T19:08:00Z"
+stale_after: "2027-06-11T19:08:00Z"
 ---
 
 # CLI & MCP Reference
@@ -57,6 +57,8 @@ Served via `resources/list` and `resources/read`:
 | `rules_explain` | `explain [--global \| --repo <dir>] [--rule <filter>]` | Inspect effective rules, resolved multi-hub inheritance DAG & topological layer order, override provenance chain, policy lock violations, and per-origin `budgetByOrigin` breakdown |
 | `rules_migrate_config` | `config migrate [--global \| --repo <dir>] [--apply]` | Preview (`dry_run: true`, default) or migrate legacy v1/v2 `config.json` (singular `hub` -> `hubs[]`), `.rules/local.json` (`hubLocalPath` -> `hubLocalPaths`), and `hub-lock.json` (v1 -> v2) to v3 |
 | `rules_migrate` | `migrate [--repo <dir>] [--apply] [--remove-legacy] [--harnesses ...]` | Preview (`dry_run: true`, default) or import `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `GEMINI.md`, `.claude/rules/`, `.agents/rules/`, and `.cursor/rules/*.mdc` into `.rules/` while preserving `CLAUDE.local.md` and `.codex/rules/*.rules` |
+
+The `rules_upsert` and `hub_store` tools also accept [lifecycle and relationship fields](canonical-schema.md#lifecycle-and-relationships).
 
 ## Previewing rule changes
 
