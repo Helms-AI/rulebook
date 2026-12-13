@@ -6,13 +6,19 @@ status: stable
 tags: [optimize, wizard, hygiene, registry, hubs, storage, policies, nudges]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T22:40:00Z"
-stale_after: "2027-06-11T22:40:00Z"
+  at: "2026-12-13T23:56:00Z"
+stale_after: "2027-06-11T23:56:00Z"
 ---
 
 # Optimization, Machine Registry & Lifecycle Nudges
 
 While `rules_audit` enforces correctness and hard provider limits, the **Optimization Suite** (`optimize`, `optimize_rules`, `optimize_rule_storage`, `optimize_hubs`, `optimize_policies`, `optimize_apply`, and the `rulebook-optimize` skill) continuously eliminates cross-scope double-loading, broken hub subscriptions, unfactored hub overlap, stale storage artifacts, and unguarded prose prohibitions.
+
+## How optimization decisions work
+
+The second argument to `optimizeAll` accepts per-call strategies for rules, storage, hubs and policies. Each strategy supplies a domain and an `analyze` method. The aggregator checks both the declared domain and the domain in the result. Unspecified domains keep their built-in strategies. Rule comparisons reuse token and shingle indexes within a single analysis.
+
+Matching rule bodies can still have different triggers, harness lists or lifecycle metadata. Review those differences before removing a copy. Automatic section extraction is limited to simple always-on rules. Approved extractions check each source and reserve a new filename before writing. The shared rule and edits to the sources use one recovery journal. An interrupted write is rolled back on recovery unless a file changed independently. Review and resolve such conflicts before retrying.
 
 ## Non-Project Machine Registry (`~/.config/rulebook/registry.json`)
 

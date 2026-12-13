@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  buildActionId, buildPacketId, computeDomainScore, computeShingleSimilarity, countFilesMatchingGlobs,
+  createSimilarityScorer, buildActionId, buildPacketId, computeDomainScore, computeShingleSimilarity, countFilesMatchingGlobs,
   estimateTokens, extractMarkdownSections, globToRegExp, isOverbroadGlob, listRepoRelativeFiles,
   normalizeRuleText, scoreToGrade, sha256Text,
 } from '../lib/optimizers/types.mjs';
@@ -133,4 +133,17 @@ test('special glob components stay literal and over-budget patterns never count'
   assert.equal(isOverbroadGlob('**./'), false);
   const oversized = '{a,b}'.repeat(11);
   assert.equal(countFilesMatchingGlobs([oversized], [oversized]), 0);
+});
+
+test('per-analysis similarity indexes preserve scores across all short and long pairings',()=>{
+  const score=createSimilarityScorer();
+  const phrases=['','short','aa bb','cc dd ee','aa bb cc dd','aa bb cc dd ee','aa bb cc zz','aa aa aa aa','aa aa aa bb'];
+  for(const first of phrases){
+    for(const second of phrases){
+      const expected=computeShingleSimilarity(first,second);
+      assert.equal(score(first,second),expected);
+      assert.equal(score(second,first),expected);
+    }
+  }
+  assert.equal(score('ab cd ef gh ij','ab cd ef gh xx'),0.5);
 });
