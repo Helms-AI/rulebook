@@ -72,3 +72,45 @@ test('impact uses local snapshots, respects overrides, and keeps workspace failu
   assert.equal(assessImpact({ hub: 'shared' }, ['a'], () => { throw 'unavailable'; }).ok, false);
   assert.throws(() => assessImpact({ hub: ' ' }, [], () => plan), /required/);
 });
+
+test('reasons reflect targeting, activation and missing destinations', () => {
+  const initial=simulate(plan,{...scenario,files:['README.md','src/view.tsx']});
+  assert.deepEqual(initial.errors,[]);
+  assert.deepEqual(initial.rules.map(r=>r.reason),['always','manual request required','path matches ./src/**/*.{ts,tsx}','topic keyword: database']);
+  const other=simulate(plan,{...scenario,files:[],task:'docs',requested:['manual']});
+  assert.deepEqual(other.rules.map(r=>r.reason),['always','explicit request','no matching file','no topic keyword match']);
+  const disabled=simulate({...plan,errors:['existing']},{...scenario,harness:'missing'});
+  assert.deepEqual(disabled.errors,['existing','Harness is not enabled: missing']);
+  assert.ok(disabled.rules.every(r=>r.reason==='disabled harness' && r.relevance==='excluded'));
+  const restricted:Rule={...always,frontmatter:{mode:'always',harnesses:['cursor']}};
+  assert.equal(simulate({...plan,rules:[restricted]},scenario).rules[0]?.relevance,'excluded');
+  const missing=simulate({...plan,destinations:new Map([[always.relPath,['missing','other']]]),
+    projections:new Map([['other',{harness:'cursor'}]])},scenario);
+  assert.ok(missing.rules.every(r=>r.reason==='no native projection or index entry' && r.relevance==='excluded'));
+  const shared=simulate({...plan,enabled:['antigravity']},{...scenario,harness:'antigravity'});
+  assert.deepEqual(shared.rules[0]?.destinations,['AGENTS.md']);
+});
+
+test('impact distinguishes neighboring hubs, path extensions, overridden and active rules',()=>{
+  const alias:Rule={...manual,slug:'custom',sourcePath:'.rules/hub/shared/name.md/nested.md',relPath:'hub/shared/name.md/nested.md'};
+  const neighbor:Rule={...always,relPath:'hub/shared-other/always.md'};
+  const workspace:WorkspacePlan={...plan,inventory:[always,manual,alias,neighbor],rules:[always,manual],
+    overrides:[{overridden:alias.sourcePath,by:'local',reason:'explicit'}]};
+  const report=assessImpact({hub:'shared'},['root'],()=>workspace);
+  assert.equal(report.ok,true);
+  assert.equal(report.scope,'local snapshots');
+  assert.deepEqual(report.workspaces[0]?.rules.map(row=>[row.id,row.harnesses,row.replacedBy]),[
+    ['always',['codex','claude'],null],['manual',['codex'],null],['custom',[],'local'],
+  ]);
+  for(const selector of ['custom','name.md/nested','name.md/nested.md']){
+    const filtered=assessImpact({hub:'shared',rule:selector},['root'],()=>workspace);
+    assert.deepEqual(filtered.workspaces[0]?.rules.map(row=>row.id),['custom']);
+  }
+  assert.deepEqual(assessImpact({hub:'shared'},['bad'],()=>{throw Error('missing')}).workspaces,
+    [{workspace:'bad',errors:['missing'],rules:[]}]);
+});
+
+test('impact preserves the first replacement for a source with multiple records',()=>{
+  const duplicate={...plan,overrides:['first','second'].map(by=>({overridden:always.sourcePath,by,reason:'explicit'}))};
+  assert.equal(assessImpact({hub:'shared'},['root'],()=>duplicate).workspaces[0]?.rules[0]?.replacedBy,'first');
+});

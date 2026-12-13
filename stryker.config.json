@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --experimental-strip-types --test --test-name-pattern='registry snapshots|all combinations' test/harness-registry.test.mts"
+  },
+  "mutate": ["lib/harness-registry.mjs"],
+  "coverageAnalysis": "off",
+  "concurrency": 2,
+  "thresholds": { "high": 95, "low": 85, "break": 95 },
+  "reporters": ["clear-text", "json"],
+  "timeoutMS": 5000,
+  "ignorePatterns": ["**/*.md", "site/**", "assets/**", "coverage/**", "reports/**"]
+}

@@ -98,12 +98,13 @@ function destinations(plan: Plan, rule: Rule, harness: string): string[] {
 export function simulate(plan: Plan, input: Scenario, strategies: Strategies = createStrategies()): Simulation {
   const { harness } = input;
   const errors = [...plan.errors];
-  if (!plan.enabled.includes(harness)) errors.push('Harness is not enabled: ' + harness);
+  const enabled = plan.enabled.includes(harness);
+  if (!enabled) errors.push('Harness is not enabled: ' + harness);
   const rules = plan.rules.map((rule): DecisionRow => {
     const mode = rule.frontmatter.mode;
     const targets = destinations(plan, rule, harness);
     let decision: Decision;
-    if (!plan.enabled.includes(harness)) decision = { relevance: 'excluded', reason: 'disabled harness' };
+    if (!enabled) decision = { relevance: 'excluded', reason: 'disabled harness' };
     else if (rule.frontmatter.harnesses && !rule.frontmatter.harnesses.includes(harness)) {
       decision = { relevance: 'excluded', reason: 'different harness' };
     } else if (!targets.length) decision = { relevance: 'excluded', reason: 'no native projection or index entry' };
@@ -157,15 +158,20 @@ export function assessImpact(
     try {
       const plan = read(workspace);
       const rules: ImpactRow[] = [];
+      const active = new Map(plan.rules.map(rule => [rule.relPath, rule]));
+      const overrides = new Map<string, string>();
+      for (const row of plan.overrides) {
+        if (!overrides.has(row.overridden)) overrides.set(row.overridden, row.by);
+      }
       for (const source of plan.inventory) {
         if (!source.relPath.startsWith(prefix)) continue;
         const path = source.relPath.slice(prefix.length);
         if (filter.rule && ![source.slug, path, path.replace(/\.md$/, '')].includes(filter.rule)) continue;
-        const rule = plan.rules.find(r => r.relPath === source.relPath);
+        const rule = active.get(source.relPath);
         const harnesses = rule ? plan.enabled.filter(h => destinations(plan, rule, h).length > 0) : [];
         rules.push({
           source: source.sourcePath, id: source.slug,
-          replacedBy: plan.overrides.find(row => row.overridden === source.sourcePath)?.by ?? null,
+          replacedBy: overrides.get(source.sourcePath) ?? null,
           projections: plan.destinations.get(source.relPath) ?? [], harnesses,
           bodyBytes: Buffer.byteLength(source.body),
         });

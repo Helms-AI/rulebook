@@ -120,3 +120,24 @@ test('exec provider reports invalid, uninitialized, and global-only outcomes', t
   assert.match(collect(1), /"tokens":1/);
   assert.match(collect(300), /rulebook-effective-rules/);
 });
+
+test('dispatcher validates mixed rule lists and retains wire error details for unsupported operations',()=>{
+  const dispatch=createSpiDispatcher([binding(baseline)],'fixture');
+  const params:SpiParameters={rules:[],fetch:false,dryRun:true,checkOnly:false,ruleId:'sample',source:'local'};
+  assert.equal(dispatch({op,params},{}).ok,true);
+  const malformed=dispatch({op,params:{rules:['a',1]}},{});
+  assert.equal(malformed.ok,false);
+  assert.equal(malformed.error.message,'Invalid SPI operation parameters or context');
+  const invalid=dispatch(null,{});
+  assert.equal(invalid.ok,false);
+  assert.equal(invalid.error.message,'Request envelope must be a JSON object');
+  for (const contractVersion of ['1.0.0',1,null]) {
+    const missing=dispatch({op,contract:'other',contractVersion},{});
+    assert.equal(missing.ok,false);
+    assert.equal(missing.error.message,'Unsupported contract "other"');
+    assert.equal(missing.contractVersion,typeof contractVersion==='string'?contractVersion:undefined);
+  }
+  const nonString=dispatch({op:4},{});
+  assert.equal(nonString.ok,false);
+  assert.equal(nonString.error.message,'Unsupported operation "" for '+contract);
+});

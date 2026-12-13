@@ -27,10 +27,12 @@
     "typecheck": "tsc -p tsconfig.json",
     "test:typed": "node --experimental-strip-types --test test/*.test.mts",
     "coverage": "c8 node --experimental-strip-types --test test/*.test.mjs test/*.test.mts && node --experimental-strip-types tools/check-coverage.mts",
-    "build:runtime": "tsc -p tsconfig.runtime.json"
+    "build:runtime": "tsc -p tsconfig.runtime.json",
+    "test:mutation": "node --experimental-strip-types tools/mutation.mts"
   },
   "license": "MIT",
   "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
     "@types/node": "22.20.8",
     "c8": "12.0.0",
     "typescript": "5.9.3"

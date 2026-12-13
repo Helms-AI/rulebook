@@ -33,7 +33,7 @@ function globalPlan(context: ProjectPlanContext): GlobalPlanContext {
 
 test('registry snapshots handlers, orders phases, filters targets and rejects ambiguous identifiers', () => {
   const calls:string[]=[];
-  const adapter = {id:'new',begin:()=>{calls.push('start')},project:()=>{calls.push('modular')},
+  const adapter = {id:'new',begin:()=>{calls.push('start')},project:(_context:ProjectPlanContext,rule:Rule)=>{calls.push(rule.slug)},
     finish:()=>{calls.push('end')},global:()=>{calls.push('global')}};
   assert.throws(()=>createHarnessRegistry([adapter,adapter]),/duplicate/);
   assert.throws(()=>createHarnessRegistry([{...adapter,id:' '}]),/Invalid/);
@@ -42,7 +42,7 @@ test('registry snapshots handlers, orders phases, filters targets and rejects am
   const context=project(['new'],[fixture('always'),fixture('glob',['new']),fixture('manual',['other'])]);
   registry.project(context);
   registry.global(globalPlan(context));
-  assert.deepEqual(calls,['start','modular','end','global']);
+  assert.deepEqual(calls,['start','glob','end','global']);
   assert.equal(defaultHarnessRegistry.ids.includes('new'),false);
   assert.ok(Object.isFrozen(registry.ids));
 });

@@ -6,15 +6,21 @@ status: stable
 tags: [development, testing, mcp, hot-reload, packaging, pre-commit, hooks, website]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T21:00:00Z"
-stale_after: "2027-06-11T21:00:00Z"
+  at: "2026-12-13T21:15:00Z"
+stale_after: "2027-06-11T21:15:00Z"
 ---
 
 # Local Development & Zero-Install Testing
 
 ## Typed regression tests
 
-Use Node 24 and run `npm ci` in the repository root for development. Run `npm run build:runtime` to compile the typed analysis module to ESM for environments without native TypeScript support. Vendoring performs this step automatically. Node 24 can run the source directly. Run `npm run typecheck` for strict checking of the new TypeScript modules and `npm run test:typed` for the CLI regression suite. Run `npm run coverage` to exercise both the existing JavaScript tests and the TypeScript tests and measure all source modules in `lib/` and `scripts/`, including unexecuted files. Compiled duplicates are excluded. CI requires at least 82% lines and statements, 91% functions and 68% branches. The harness registry, adapters, frontmatter, glob conversion, governance, transactions, recovery journal, simulation and SPI dispatch must reach 100% on every metric. Inspect `coverage/lcov.info` for uncovered branches. These floors protect the current baseline as coverage grows. The website, hooks, and Studio need separate checks. Runtime installations require no development dependencies.
+Use Node 24 and run `npm ci` in the repository root for development. Run `npm run build:runtime` to compile the typed analysis module to ESM for environments without native TypeScript support. Vendoring performs this step automatically. Node 24 can run the source directly. Run `npm run typecheck` for strict checking of the new TypeScript modules and `npm run test:typed` for the CLI regression suite. Run `npm run coverage` to exercise both the existing JavaScript tests and the TypeScript tests and measure all source modules in `lib/` and `scripts/`, including unexecuted files. Compiled duplicates are excluded. CI requires at least 83% lines and statements, 94% functions and 71% branches. The harness registry, adapters, frontmatter, glob conversion, governance, transactions, recovery journal, simulation and SPI dispatch must reach 100% on every metric. Inspect `coverage/lcov.info` for uncovered branches. These floors protect the current baseline as coverage grows. The website, hooks, and Studio need separate checks. Runtime installations require no development dependencies.
+
+### Mutation testing
+
+Run `npm run test:mutation` on Node 24. Stryker changes one expression at a time in an isolated copy. CI requires a mutation score of at least 95% separately for `harness-registry`, `simulation`, `governance` and `spi-dispatch`. These scores describe the four tested modules. The command runs focused unit tests for each module. The full coverage job also runs integration and subprocess tests.
+
+Use `npm run test:mutation -- simulation` for a single module. Review the JSON results in `reports/mutation/` for surviving changes and timeouts. A survivor may reveal missing assertions even when every line runs.
 
 Rulebook ships a zero-dependency local development harness (`tools/dev.mjs`) and dual MCP manifests so you can develop, test, and smoke-check live repository code across all three agent harnesses without overwriting an installed marketplace copy.
 

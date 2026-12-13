@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Added [mutation testing](workflows/local-development.md#mutation-testing) for routing, simulation, governance and SPI dispatch. Impact reports index active rules and replacements once per workspace.
 - Added [interrupted sync recovery](workflows/projections-and-ci.md#applying-a-change) for project, global and embedded sync with process termination tests.
 - Moved all six renderers behind a [typed harness registry](getting-started/overview.md#harness-adapters) and added project and global compatibility tests.
 - Added strict [frontmatter](reference/canonical-schema.md) parsing and serialization contracts with full coverage gates for malformed and valid input.

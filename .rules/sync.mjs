@@ -293,8 +293,8 @@ function validateLifecycle(meta, source) {
   if (meta.status !== undefined && meta.status !== 'active' && meta.status !== 'deprecated') errors.push(`${source}: invalid status`);
   for (const [key, value] of [['review_after', meta.review_after], ['expires_at', meta.expires_at]]) {
     if (value === undefined) continue;
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-        !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value) {
+    const timestamp = typeof value === 'string' && value.length === 10 ? Date.parse(value) : NaN;
+    if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== value + 'T00:00:00.000Z') {
       errors.push(`${source}: ${key} must be a valid YYYY-MM-DD date`);
     }
   }
@@ -2048,7 +2048,7 @@ function createHarnessRegistry(bindings) {
     project(context) {
       const selected = adapters.filter(adapter => context.enabled.includes(adapter.id));
       for (const adapter of selected) adapter.begin?.(context);
-      const modular = selected.filter(adapter => adapter.project)
+      const modular = [...selected]
         .sort((a, b) => (a.projectOrder ?? 0) - (b.projectOrder ?? 0));
       for (const rule of context.validRules) {
         if (rule.frontmatter.mode === 'always') continue;
