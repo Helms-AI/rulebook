@@ -40,3 +40,30 @@ test('deep inheritance does not depend on the JavaScript call stack',()=>{
   for(let i=0;i<12000;i++) packs.set(String(i),{extends:i?[String(i-1)]:[],rules:['common.md']});
   assert.deepEqual(resolvePackRules(packs,'11999'),['common.md']);
 });
+
+test('normalize names without collapsing internal separators or stripping nested folder names',()=>{
+  assert.equal(sanitizeHubName('  ---Acme_2.a +++ Front--End---  '),'acme_2.a-front--end');
+  const packs = new Map<string,Pack>([
+    ['all',{extends:[':local'],rules:['shared/rules/a.md'],policies:['shared/policies/a']}],
+    [':local',{extends:[],rules:['local.md']}],
+  ]);
+  assert.deepEqual(resolvePackRules(packs,'all'),['shared/rules/a.md']);
+  assert.deepEqual(resolvePackPolicies(packs,'all'),['shared/policies/a.json']);
+  assert.deepEqual(resolvePackRulesAcrossGraph(new Map([['team',{packsMap:packs}]]),'team','all'),[
+    {hubName:'team',relPath:'local.md'},{hubName:'team',relPath:'shared/rules/a.md'},
+  ]);
+});
+
+test('report only active ancestors and exclude finished siblings for both selectors',()=>{
+  const packs=new Map<string,Pack>([
+    ['ok',{extends:[],rules:[]}],
+    ['top',{extends:['ok','top'],rules:[]}],
+  ]);
+  const graph=new Map([['org',{packsMap:packs}]]);
+  for(const resolve of [resolvePackRules,resolvePackPolicies]){
+    assert.throws(()=>resolve(packs,'top'),{message:'Circular pack inheritance detected: top -> top'});
+  }
+  for(const resolve of [resolvePackRulesAcrossGraph,resolvePackPoliciesAcrossGraph]){
+    assert.throws(()=>resolve(graph,'org','top'),{message:'Circular pack inheritance detected: org:top -> org:top'});
+  }
+});

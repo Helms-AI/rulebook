@@ -6,13 +6,17 @@ status: stable
 tags: [global, migration, brownfield, cursor, execpolicy]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:10:00Z"
-stale_after: "2027-06-11T23:10:00Z"
+  at: "2026-12-13T23:15:00Z"
+stale_after: "2027-06-11T23:15:00Z"
 ---
 
 # Global Scope & Brownfield Migration
 
 Rulebook supports both **user-level global rules** applied across every repository on your machine and **brownfield migration** from legacy per-harness rule files into canonical `.rules/`.
+
+## Legacy migration recovery
+
+Applying a migration first recovers an interrupted import. Rulebook then journals the new configuration, canonical rules and any source deletions as one batch. If a source scheduled for deletion changes during the import, Rulebook keeps that edit and rolls back the batch. Projection sync follows as a separate transaction. Preview leaves pending recovery and workspace files untouched.
 
 ## Backup verification
 

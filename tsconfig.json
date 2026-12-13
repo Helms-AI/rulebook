@@ -42,6 +42,7 @@
     "lib/hub-materialization.mjs",
     "lib/hub-packs.mjs",
     "lib/journal.mjs",
+    "lib/migrator.mjs",
     "lib/optimizers/interview.mjs",
     "lib/optimizers/types.mjs",
     "lib/spi-decode.mjs",

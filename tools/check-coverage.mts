@@ -12,6 +12,7 @@ const required = [
   'lib/hub-packs.mjs',
   'lib/hub-materialization.mjs',
   'lib/journal.mjs',
+  'lib/migrator.mjs',
   'lib/optimizers/interview.mjs',
   'lib/optimizers/types.mjs',
   'lib/simulation.mts',

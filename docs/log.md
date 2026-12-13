@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Added [legacy migration recovery](workflows/global-and-migration.md#legacy-migration-recovery), added hub pack mutation testing, required full migrator coverage and raised the [runtime coverage minimums](workflows/local-development.md).
+
 - Added [backup verification](workflows/global-and-migration.md#backup-verification) before restore and recovery tests for interrupted binary writes.
 
 - Shared the [pack resolver and journaled hub pulls](workflows/hub-and-packs.md#pack-resolution-and-pull-recovery) across project and global scope. Added interruption and deep inheritance tests.
