@@ -8,7 +8,7 @@ export type CommitResult =
   | {committed:true; commit:string|null; message:string};
 export interface SnapshotSource<TLocator,TSnapshot> {
   lookup(uri:string):{locator:TLocator; snapshot:TSnapshot}|null;
-  read(locator:TLocator,options:{fetch:boolean;env:NodeJS.ProcessEnv}):TSnapshot;
+  read(locator:TLocator,options:{fetch:boolean;env:NodeJS.ProcessEnv;hubNameOverride?:string|null}):TSnapshot;
 }
 export interface OpenOptions {
   source?:SnapshotSource<HubLocator,VirtualHubSnapshot>;

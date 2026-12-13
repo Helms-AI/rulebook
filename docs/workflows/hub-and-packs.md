@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:25:00Z"
-stale_after: "2027-06-11T23:25:00Z"
+  at: "2026-12-13T23:30:00Z"
+stale_after: "2027-06-11T23:30:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -102,6 +102,12 @@ Automatic commits use literal paths for the files touched by Rulebook. Unrelated
 ## Shared hub decoding
 
 Local and streamed hubs use the same parser for policy files, pack documents and parent selection. The hub target adapter accepts a snapshot source for live reads and virtual URI lookups. Local names retain suffixes such as `.git`, while streaming uses transport naming conventions. Rewriting a local manifest retains parent transport hints and distinguishes explicit empty pack lists from omitted selections.
+
+## Dependency traversal and policy selection
+
+Each traversal reads configuration once and reuses identical hub requests for that traversal. An explicit stack visits parents before their children. Shared parents contribute every requested selection and retain provenance for each child. A new traversal reads fresh configuration. Explicit local paths beginning with `~/` resolve under the user home.
+
+A direct exclusion such as `org/policies/optional.json` applies even when the policy also arrives through a required pack. Excluding a locked policy reports a conflict. Catalog search evaluates the same snapshot it opened and accepts legacy string paths alongside arrays.
 
 ## Pack resolution and pull recovery
 

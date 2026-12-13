@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Added [iterative hub traversal](workflows/hub-and-packs.md#dependency-traversal-and-policy-selection), single-snapshot catalog search and coverage for shared policies and 5,000 ancestors.
+
 - Scoped [automatic hub commits](workflows/hub-and-packs.md#local-hub-commits) to literal paths. Typed hub registration and added a replaceable snapshot source.
 
 - Shared [hub decoding](workflows/hub-and-packs.md#shared-hub-decoding) between local and streamed sources and preserved transport hints during manifest updates.
