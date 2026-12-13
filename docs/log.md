@@ -4,6 +4,8 @@
 
 - Added [Plugin Forge checks](workflows/local-development.md#pre-commit-docs-sync--hygiene-hook) for staged versions and adoption metadata, plus read-only drift checks in CI.
 
+- Typed [hub pull results](workflows/hub-and-packs.md#pack-resolution-and-pull-recovery) and [audit findings](workflows/projections-and-ci.md#deterministic-static-audit-hazards), identified stale empty locks and corrected invalid mode reports.
+
 - Added [iterative hub traversal](workflows/hub-and-packs.md#dependency-traversal-and-policy-selection), single-snapshot catalog search and coverage for shared policies and 5,000 ancestors.
 
 - Scoped [automatic hub commits](workflows/hub-and-packs.md#local-hub-commits) to literal paths. Typed hub registration and added a replaceable snapshot source.

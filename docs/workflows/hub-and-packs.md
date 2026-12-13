@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:30:00Z"
-stale_after: "2027-06-11T23:30:00Z"
+  at: "2026-12-13T23:35:00Z"
+stale_after: "2027-06-11T23:35:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -110,6 +110,8 @@ Each traversal reads configuration once and reuses identical hub requests for th
 A direct exclusion such as `org/policies/optional.json` applies even when the policy also arrives through a required pack. Excluding a locked policy reports a conflict. Catalog search evaluates the same snapshot it opened and accepts legacy string paths alongside arrays.
 
 ## Pack resolution and pull recovery
+
+When all subscriptions are disabled, a remaining hub lock is drift even if it lists no files. Checking leaves the lock intact. Applying the pull removes it. Repeating an unchanged pull with active subscriptions preserves the lock timestamp.
 
 The same iterative traversal resolves policy and rule membership. It visits parents before the child in declared order and keeps the first occurrence per originating hub. Shared ancestors are expanded once per traversal. Cycles report the inheritance path.
 

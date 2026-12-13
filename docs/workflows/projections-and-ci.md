@@ -6,8 +6,8 @@ status: stable
 tags: [architecture, projections, budgets, audit, ci, pre-commit]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T22:50:00Z"
-stale_after: "2027-06-11T22:50:00Z"
+  at: "2026-12-13T23:35:00Z"
+stale_after: "2027-06-11T23:35:00Z"
 ---
 
 # Projections, Budgets & CI
@@ -73,6 +73,8 @@ Additionally, `lib/globs.mjs` enforces Claude Code's shared glob brace-expansion
 When rules are layered across multiple hubs and local files, `rules_status`, `rules_audit`, and `rules_explain` also report a per-origin **`budgetByOrigin`** breakdown (`local` plus each originating hub's `alwaysBytes`, `alwaysLines`, `alwaysTokens`, and rule counts) so you can pinpoint which hub is driving `AGENTS.md` or Antigravity token budgets.
 
 ## Deterministic Static Audit Hazards
+
+Audit reports an invalid activation mode as a canonical rule error even when the list of allowed modes mentions globs. For Codex budgets the scan keeps only instruction filenames, counts a directory override in place of its default file, and measures the largest ancestor chain. External Claude rule directories receive a link approval warning without reading a directory as Markdown.
 
 Running `rules_audit` (`node scripts/rulebook.mjs audit`) checks budgets, projection drift, and provider-specific traps, linking every finding to a bundled `rulebook://docs/...` URI:
 

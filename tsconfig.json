@@ -44,6 +44,8 @@
     "lib/hub-manifest.mjs",
     "lib/hub-git.mjs",
     "lib/hub-graph.mjs",
+    "lib/auditor.mjs",
+    "lib/hub-pull.mjs",
     "lib/hub-registration.mjs",
     "lib/hub-resolution.mjs",
     "lib/hub-target.mjs",
