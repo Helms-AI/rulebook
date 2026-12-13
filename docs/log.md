@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Added [backup verification](workflows/global-and-migration.md#backup-verification) before restore and recovery tests for interrupted binary writes.
+
 - Shared the [pack resolver and journaled hub pulls](workflows/hub-and-packs.md#pack-resolution-and-pull-recovery) across project and global scope. Added interruption and deep inheritance tests.
 - Typed [streaming providers and worker replies](workflows/hub-and-packs.md#cloneless-multi-provider-streaming-transports), added failure tests and automated [runtime architecture checks](workflows/local-development.md#architecture-checks).
 - Typed [streamed hub snapshots](workflows/hub-and-packs.md#cloneless-multi-provider-streaming-transports), required full snapshot coverage and added [SPI version mutation tests](workflows/local-development.md#mutation-testing).

@@ -6,8 +6,7 @@ export interface RecoveryEntry {
   readonly afterDigest: string;
   readonly mode: number | null;
 }
-export interface Journal {
-  readonly version: 1;
+export type Journal = ({version:1}|{version:2;encoding:'base64'}) & {
   readonly id: string;
   readonly pid: number;
   readonly scope: string;

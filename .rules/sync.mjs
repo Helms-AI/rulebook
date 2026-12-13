@@ -49,11 +49,11 @@ function applyReplacements(store, changes, onWrite) {
   }
 }
 
-/** @param {ReadonlyMap<string, number>} modes @returns {FileStorage} */
-function createFileStorage(modes) {
+/** @param {ReadonlyMap<string, number>} modes @param {'utf8'|'base64'} [encoding] @returns {FileStorage} */
+function createFileStorage(modes,encoding='utf8') {
   return {
     read(file) {
-      return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+      return fs.existsSync(file) ? fs.readFileSync(file, encoding) : null;
     },
     equal: (left, right) => left === right,
     replace(file, content) {
@@ -68,7 +68,7 @@ function createFileStorage(modes) {
       try {
         const fd = fs.openSync(temp, 'wx');
         try {
-          fs.writeFileSync(fd, content, 'utf8');
+          fs.writeFileSync(fd, content, encoding);
           const mode = modes.get(file);
           if (mode !== undefined) fs.fchmodSync(fd, mode);
           fs.fsyncSync(fd);
@@ -86,14 +86,15 @@ function createFileStorage(modes) {
 /**
  * @param {ReadonlyMap<string, FileBody>} desired
  * @param {ReadonlyMap<string, FileBody>} originals
+ * @param {'utf8'|'base64'} [encoding]
  * @returns {FileBatch}
  */
-function prepareFileBatch(desired, originals) {
+function prepareFileBatch(desired, originals, encoding='utf8') {
   /** @type {FileChange[]} */
   const changes = [];
   /** @type {Map<string, number>} */
   const modes = new Map();
-  const fileStorage = createFileStorage(modes);
+  const fileStorage = createFileStorage(modes,encoding);
   for (const [key, after] of desired) {
     if (fs.existsSync(key)) modes.set(key, fs.statSync(key).mode & 0o777);
     const original = originals.get(key);
@@ -155,7 +156,7 @@ function isRecoveryEntry(value) {
 /** @param {unknown} value @param {string} scope @returns {value is Journal} */
 function isJournal(value, scope) {
   return typeof value === 'object' && value !== null && 'scope' in value && value.scope === scope &&
-    'version' in value && value.version === 1 &&
+    'version' in value && (value.version === 1 || (value.version === 2 && 'encoding' in value && value.encoding === 'base64')) &&
     'id' in value && typeof value.id === 'string' && /^[0-9a-f-]{36}$/.test(value.id) &&
     'pid' in value && typeof value.pid === 'number' && Number.isSafeInteger(value.pid) && value.pid > 0 &&
     'entries' in value && Array.isArray(value.entries) && value.entries.every(isRecoveryEntry);
@@ -235,7 +236,7 @@ function recoverFiles(location, check = false) {
     if (readJournal(location).id !== journal.id) throw new Error('Transaction changed during recovery');
     /** @type {Map<string, number>} */
     const modes = new Map();
-    const storage = createFileStorage(modes);
+    const storage = createFileStorage(modes,journal.version === 2 ? journal.encoding : 'utf8');
     /** @type {FileChange[]} */
     const undo = [];
     for (const { key, before, afterDigest, mode } of [...journal.entries].reverse()) {
@@ -257,16 +258,20 @@ function recoverFiles(location, check = false) {
  * @param {ReadonlyMap<string, FileBody>} desired
  * @param {ReadonlyMap<string, FileBody>} originals
  * @param {WriteObserver} [onWrite]
+ * @param {'utf8'|'base64'} [encoding]
  * @returns {void}
  */
-function commitDurably(location, desired, originals, onWrite) {
-  const { changes, modes, fileStorage } = prepareFileBatch(desired, originals);
+function commitDurably(location, desired, originals, onWrite, encoding='utf8') {
+  const { changes, modes, fileStorage } = prepareFileBatch(desired, originals, encoding);
   const pending = changes.filter(change => change.before !== change.after);
   if (!pending.length) return;
   const entries = pending.map(({key, before, after}) => ({
     key, before, afterDigest: fileDigest(after), mode: modes.get(key) ?? null,
   }));
-  publishJournal(location.file, { version: 1, scope: location.scope, id: randomUUID(), pid: process.pid, entries });
+  const record = {scope:location.scope, id:randomUUID(), pid:process.pid, entries};
+  publishJournal(location.file, encoding === 'base64'
+    ? {...record,version:2,encoding}
+    : {...record,version:1});
   try {
     applyReplacements(fileStorage, pending, onWrite);
   } catch (error) {

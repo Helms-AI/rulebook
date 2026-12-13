@@ -28,6 +28,7 @@
     "lib/**/*.mts",
     "lib/adapters.mjs",
     "lib/analysis.mjs",
+    "lib/adopt.mjs",
     "lib/compiler.mjs",
     "lib/config.mjs",
     "lib/config-decode.mjs",

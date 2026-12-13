@@ -158,3 +158,19 @@ test('incomplete in-process restoration retains the recovery record',t=>{
   assert.ok(existsSync(location.file));
   assert.equal(readFileSync(file,'utf8'),'concurrent edit');
 });
+
+test('interrupted byte restores preserve non-UTF8 originals and normal text journals stay readable',t=>{
+  const {directory,env,location}=workspace(t);
+  const target=join(directory,'raw.bin');
+  const original=Buffer.from([0,128,255,99]);
+  writeFileSync(target,original);
+  const child=spawnSync(process.execPath,['--input-type=module','-e',`
+    import {journalLocation,commitDurably} from './lib/journal.mjs';
+    const [root,file]=process.argv.slice(1);
+    commitDurably(journalLocation(root),new Map([[file,'YWJj']]),new Map(),()=>process.kill(process.pid,'SIGKILL'),'base64');
+  `,directory,target],{env,encoding:'utf8'});
+  assert.equal(child.signal,'SIGKILL',child.stderr);
+  assert.equal(readFileSync(target,'utf8'),'abc');
+  recoverFiles(location);
+  assert.deepEqual(readFileSync(target),original);
+});

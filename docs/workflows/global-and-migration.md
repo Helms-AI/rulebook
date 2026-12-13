@@ -6,13 +6,19 @@ status: stable
 tags: [global, migration, brownfield, cursor, execpolicy]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T22:30:00Z"
-stale_after: "2027-06-11T22:30:00Z"
+  at: "2026-12-13T23:10:00Z"
+stale_after: "2027-06-11T23:10:00Z"
 ---
 
 # Global Scope & Brownfield Migration
 
 Rulebook supports both **user-level global rules** applied across every repository on your machine and **brownfield migration** from legacy per-harness rule files into canonical `.rules/`.
+
+## Backup verification
+
+Adoption keeps invalid or conflicting policy sources in place. Before restoring a snapshot, Rulebook checks every listed file against its recorded byte count and SHA-256 digest. A missing or altered file stops the whole restore before any destination changes. Restore the original backup contents or choose another complete snapshot before retrying.
+
+Restores preserve bytes, including non-UTF-8 data. The recovery journal supports both earlier text transactions and binary restores interrupted by process termination.
 
 ## Global Scope (`~/.config/rulebook/`)
 
