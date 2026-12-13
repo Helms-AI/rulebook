@@ -10,6 +10,7 @@ import spaceGrotesk from '@helms-ai/ui/css/fonts/OFL-space-grotesk.txt?url&no-in
 import { StrictMode, useLayoutEffect, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { ProductIdentity } from './organisms/ProductIdentity';
 import { CommandGuide } from '@helms-ai/ui';
 import { lookupExample, siteWithExamples } from './commandExamples';
 
@@ -31,6 +32,7 @@ function Site(): ReactElement {
 
   return (
     <>
+      <ProductIdentity slug="rulebook" description="One bookmarked rule reaches several coding assistants. Each gets a copy in its own format." />
       <link rel="license" href={geist} title="Geist" />
       <link rel="license" href={geistMono} title="Geist Mono" />
       <link rel="license" href={spaceGrotesk} title="Space Grotesk" />

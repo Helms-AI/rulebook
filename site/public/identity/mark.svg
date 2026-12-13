@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72" role="img" aria-labelledby="rulebook-mark-title">
+  <title id="rulebook-mark-title">Rulebook</title>
+  <!-- Helms ProductMark: accent rails and one round signal node. No ground, so one file works on dark and light. -->
+  <!-- Spine: the canonical rule source. -->
+  <path fill="#347cff" d="M8 6H16V66H8Z" />
+  <!-- Three rails: the rules that project from the spine to each harness. -->
+  <path fill="#347cff" d="M22 8H64V16H22Z" />
+  <path fill="#347cff" d="M22 32H46V40H22Z" />
+  <path fill="#347cff" d="M22 56H64V64H22Z" />
+  <!-- Node: the rule that is live now. -->
+  <circle fill="#ff6b16" cx="58" cy="36" r="6.1" />
+</svg>
