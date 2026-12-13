@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Strictly typed [hub locators and archive codecs](workflows/hub-and-packs.md#cloneless-multi-provider-streaming-transports), added Unicode archive tests and rejected missing Drive identifiers.
 - Added [mutation testing](workflows/local-development.md#mutation-testing) for routing, simulation, governance and SPI dispatch. Impact reports index active rules and replacements once per workspace.
 - Added [interrupted sync recovery](workflows/projections-and-ci.md#applying-a-change) for project, global and embedded sync with process termination tests.
 - Moved all six renderers behind a [typed harness registry](getting-started/overview.md#harness-adapters) and added project and global compatibility tests.

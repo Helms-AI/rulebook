@@ -41,7 +41,7 @@
     {
       "kind": "skill",
       "name": "rulebook-hub",
-      "summary": "Initialize, inherit (extends), stream without cloning (GitHub, Gist, GitLab, SSH, GDrive, S3/R2, HTTPS), store/promote, subscribe, and sync hubs."
+      "summary": "Initialize, inherit (extends), stream typed hub archives without cloning (GitHub, Gist, GitLab, SSH, GDrive, S3/R2, HTTPS), store/promote, subscribe, and sync hubs."
     },
     {
       "kind": "skill",

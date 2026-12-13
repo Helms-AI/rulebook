@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T20:35:00Z"
-stale_after: "2027-06-11T20:35:00Z"
+  at: "2026-12-13T21:35:00Z"
+stale_after: "2027-06-11T21:35:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -96,6 +96,8 @@ When `hub_browse`, `hub_store`, `hub_subscribe`, `hub_extend`, or `hub_sync` res
 5. **Cloneless Remote Stream (`lib/transports/`)** — streams `rulebook-hub.json`, `packs/*.json`, `rules/**/*.md`, and `policies/*.json` directly into memory (`sourceType: "stream"`) with **zero `git clone`** on disk across 8 remote schemes (`github`, `gist`, `gitlab`, `ssh`, `gdrive`, `s3`, `r2`, `https`), falling back to `~/.config/rulebook/cache/<hub>` only for `file://` or explicit `--transport git` remotes.
 
 ## Cloneless Multi-Provider Streaming Transports
+
+The locator parser requires a nonempty identifier after a Google Drive file or folder prefix. For archived hubs, ZIP and TAR share deterministic path ordering. TAR reads PAX metadata by UTF-8 byte offset, including multiple records with non-ASCII values.
 
 Remote hubs do **not** require a local `git clone` or even a `git` binary. Rulebook includes zero-dependency in-memory `.tar` / `.tar.gz` (POSIX USTAR + PAX) and `.zip` (Store + Deflate) streaming codecs plus an AWS SigV4 request signer (`node:crypto`) so you can browse, subscribe, sync, and even **write/publish** rules and executable policies directly over remote APIs (`node scripts/rulebook.mjs hub transports` / `hub_register(action: "transports")`):
 
