@@ -1337,11 +1337,20 @@ function walkMarkdownFiles(baseDir, currentDir = baseDir, acc = []) {
 }
 
 // Discover and parse all canonical rule files under any base rules directory.
-function loadCanonicalRulesFromDir(baseDir, sourcePrefix = RULES_DIR_NAME) {
+function loadCanonicalRulesFromDir(baseDir, sourcePrefix = RULES_DIR_NAME, change = null) {
   const relPaths = walkMarkdownFiles(baseDir);
+  if (change) {
+    const index = relPaths.indexOf(change.relPath);
+    if (change.content === null) {
+      if (index !== -1) relPaths.splice(index, 1);
+    } else if (index === -1) {
+      relPaths.push(change.relPath);
+      relPaths.sort((a, b) => a.localeCompare(b));
+    }
+  }
   return relPaths.map((relPath) => {
     const absPath = path.join(baseDir, relPath);
-    const raw = fs.readFileSync(absPath, 'utf8');
+    const raw = change?.relPath === relPath ? change.content : fs.readFileSync(absPath, 'utf8');
     const parsed = parseFrontmatter(raw);
     const hasExplicitId = typeof parsed.data.id === 'string' && parsed.data.id.trim() !== '';
     const slug = hasExplicitId ? parsed.data.id : slugFromRelPath(relPath);
@@ -1369,8 +1378,8 @@ function loadCanonicalRulesFromDir(baseDir, sourcePrefix = RULES_DIR_NAME) {
 }
 
 // Discover and parse all canonical rule files under `<repoRoot>/.rules/` recursively.
-function loadCanonicalRules(repoRoot) {
-  return loadCanonicalRulesFromDir(rulesDir(repoRoot), RULES_DIR_NAME);
+function loadCanonicalRules(repoRoot, change = null) {
+  return loadCanonicalRulesFromDir(rulesDir(repoRoot), RULES_DIR_NAME, change);
 }
 
 function readManifestAt(file) {
@@ -2970,23 +2979,30 @@ function renderManagedBlock(existingContent, inner, sourceLabel) {
     MANAGED_END,
   ].join('\n');
 
-  if (existingContent !== null && existingContent !== undefined) {
-    const current = existingContent.replace(/\r\n/g, '\n');
-    const beginIdx = current.indexOf(MANAGED_BEGIN);
-    const endIdx = current.indexOf(MANAGED_END);
-    if (beginIdx !== -1 && endIdx !== -1 && endIdx > beginIdx) {
-      const before = current.slice(0, beginIdx).trimEnd();
-      const after = current.slice(endIdx + MANAGED_END.length).trimStart();
-      const parts = [];
-      if (before) parts.push(before);
-      parts.push(block);
-      if (after) parts.push(after);
-      return `${parts.join('\n\n')}\n`;
-    }
-    const trimmed = current.trimEnd();
-    return trimmed ? `${trimmed}\n\n${block}\n` : `${block}\n`;
+  const current = existingContent ?? '';
+  const range = managedRange(current);
+  if (range) return current.slice(0, range.start) + block + current.slice(range.end);
+  const separator = current && !current.endsWith('\n') ? '\n' : '';
+  return current + separator + block + '\n';
+}
+
+/** @typedef {{start: number, end: number}} ManagedRange */
+/** @param {string} current @returns {ManagedRange | null} */
+function managedRange(current) {
+  const start = current.indexOf(MANAGED_BEGIN);
+  const end = current.indexOf(MANAGED_END);
+  if (start < 0 && end < 0) return null;
+  if (start < 0 || end < start || start !== current.lastIndexOf(MANAGED_BEGIN) || end !== current.lastIndexOf(MANAGED_END)) {
+    throw new Error('Ambiguous Rulebook managed section. Repair the begin/end markers before syncing.');
   }
-  return `${block}\n`;
+  return { start, end: end + MANAGED_END.length };
+}
+
+/** @param {string} current @returns {string | null} */
+function retireManagedBlock(current) {
+  const range = managedRange(current);
+  if (!range) return null;
+  return current.slice(0, range.start) + current.slice(range.end).replace(/^\r?\n/, '');
 }
 
 function isRulebookOwned(relPath, content, manifestFiles, config, projectionEntry = null) {
@@ -3307,14 +3323,14 @@ function resolveValidRulesWithOverrides(rules, { hubOrder = [], lock = null } = 
 }
 
 // Pure planning step: compute every desired output projection from `.rules/` without touching disk.
-function planProjections(repoRoot) {
+function planProjections(repoRoot, change = null) {
   const root = path.resolve(repoRoot);
   const { exists: configExists, config, needsMigration, errors: configErrors } = loadConfig(root);
   const lock = readHubLockAt(hubLockPath(root));
   const hubOrder = Array.isArray(lock?.resolvedOrder) && lock.resolvedOrder.length > 0
     ? lock.resolvedOrder
     : (config.hubs || []).map((h) => h.name).filter(Boolean);
-  const rules = loadCanonicalRules(root);
+  const rules = loadCanonicalRules(root, change);
   const resolved = resolveValidRulesWithOverrides(rules, { hubOrder, lock });
   const errors = [...configErrors, ...resolved.errors];
   const warnings = [...resolved.warnings];
@@ -3340,14 +3356,24 @@ function planProjections(repoRoot) {
     .sort((a, b) => a.relPath.localeCompare(b.relPath));
 
   // 1. AGENTS.md (consumed by Codex, Antigravity, and Claude via a relative import)
-  const agentsMdContent = renderAgentsMd(root, alwaysRules, modularCodexRules, config);
+  const readers = ['claude', 'codex', 'antigravity'].filter((id) => enabled.includes(id));
+  const sharedRules = alwaysRules.filter((rule) => {
+    const targets = readers.filter((id) => ruleTargetsHarness(rule, id, enabled));
+    if (targets.length === 0) return false;
+    if (targets.length !== readers.length) {
+      errors.push(`${rule.sourcePath}: AGENTS.md is shared by ${readers.join(', ')}. Use a native modular rule or target all shared readers.`);
+      return false;
+    }
+    return true;
+  });
+  const agentsMdContent = renderAgentsMd(root, sharedRules, modularCodexRules, config);
   projections.set('AGENTS.md', {
     content: agentsMdContent,
     sourcePath: `${RULES_DIR_NAME}/`,
     harness: 'shared',
     mode: 'always',
   });
-  for (const r of alwaysRules) {
+  for (const r of sharedRules) {
     ruleProjections.get(r.relPath).push('AGENTS.md');
   }
 
@@ -3361,7 +3387,7 @@ function planProjections(repoRoot) {
       harness: 'claude',
       mode: 'always',
     });
-    for (const r of alwaysRules) {
+    for (const r of sharedRules) {
       if (ruleTargetsHarness(r, 'claude', enabled)) {
         ruleProjections.get(r.relPath).push(shim);
       }
@@ -3551,6 +3577,23 @@ function planProjections(repoRoot) {
   };
 }
 
+/**
+ * @typedef {{relPath: string, content: string | null}} CanonicalChange
+ * @param {string} base
+ * @param {CanonicalChange} change
+ * @returns {void}
+ */
+function commitCanonicalChange(base, change) {
+  const file = resolveInside(base, change.relPath);
+  if (change.content === null) {
+    fs.unlinkSync(file);
+    removeEmptyParentDirs(path.dirname(file), [base]);
+  } else {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, change.content, 'utf8');
+  }
+}
+
 function removeEmptyParentDirs(startDir, stopAtDirs) {
   const stopSet = new Set(stopAtDirs.map((d) => path.resolve(d)));
   let cur = path.resolve(startDir);
@@ -3612,7 +3655,14 @@ function claudeShimConflicts(root, previous, { rulesShim, rootShim, absorb = fal
 // Compile and write (or check) all projections for a repository.
 function applySync(repoRoot, { check = false, force = false } = {}) {
   const root = path.resolve(repoRoot);
-  const plan = planProjections(root);
+  return synchronizeProject(root, planProjections(root), { check, force });
+}
+
+function checkProjectPlan(root, plan) {
+  return synchronizeProject(root, plan, { check: true });
+}
+
+function synchronizeProject(root, plan, { check = false, force = false, change = null } = {}) {
 
   if (!plan.configExists) {
     return {
@@ -3655,6 +3705,7 @@ function applySync(repoRoot, { check = false, force = false } = {}) {
   const updated = [];
   const unchanged = [];
   const pruned = [];
+  const retired = new Map();
   const rulesShim = plan.config.claudeShim === 'rules' && plan.config.harnesses.includes('claude');
   const conflicts = claudeShimConflicts(root, prevManifest, { rulesShim, rootShim: desiredSet.has('CLAUDE.md') });
   if (conflicts.length) {
@@ -3677,7 +3728,7 @@ function applySync(repoRoot, { check = false, force = false } = {}) {
       continue;
     }
     const existing = fs.readFileSync(abs, 'utf8').replace(/\r\n/g, '\n');
-    if (existing === nextContent) {
+    if (existing === nextContent.replace(/\r\n/g, '\n')) {
       unchanged.push(rel);
       continue;
     }
@@ -3698,6 +3749,14 @@ function applySync(repoRoot, { check = false, force = false } = {}) {
     const stat = fs.lstatSync(abs);
     if (stat.isSymbolicLink()) continue;
     const existing = fs.readFileSync(abs, 'utf8');
+    if (oldRel === '.github/copilot-instructions.md') {
+      const remaining = retireManagedBlock(existing);
+      if (remaining !== null && remaining.length > 0) {
+        retired.set(oldRel, remaining);
+        updated.push(oldRel);
+        continue;
+      }
+    }
     if (
       force ||
       existing.includes(GENERATED_PREFIX) ||
@@ -3740,10 +3799,11 @@ function applySync(repoRoot, { check = false, force = false } = {}) {
   }
 
   if (!check) {
+    if (change) commitCanonicalChange(rulesDir(root), change);
     for (const rel of [...created, ...updated]) {
       const abs = resolveInside(root, rel);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      fs.writeFileSync(abs, plan.projections.get(rel).content, 'utf8');
+      fs.writeFileSync(abs, retired.get(rel) ?? plan.projections.get(rel).content, 'utf8');
     }
     for (const oldRel of pruned) {
       const abs = resolveInside(root, oldRel);
@@ -3761,7 +3821,7 @@ function applySync(repoRoot, { check = false, force = false } = {}) {
       }
     }
     fs.mkdirSync(path.dirname(manifestFile), { recursive: true });
-    fs.writeFileSync(manifestFile, nextManifestContent, 'utf8');
+    if (manifestChanged) fs.writeFileSync(manifestFile, nextManifestContent, 'utf8');
   }
 
   return {
@@ -3802,6 +3862,12 @@ function buildEmbeddedSyncScript(libDir) {
 
   const footer = `
 const args = new Set(process.argv.slice(2));
+for (const arg of args) {
+  if (arg === '--check' || arg === '--force') continue;
+  console.error('Unsupported embedded sync argument: ' + arg +
+    (arg === '--pull' ? '. Use rulebook hub sync to refresh subscriptions.' : '. Expected --check or --force.'));
+  process.exit(1);
+}
 const check = args.has('--check');
 const force = args.has('--force');
 const repoRoot = resolveRepoRoot(process.cwd());
@@ -3973,11 +4039,10 @@ function upsertRule(
   const cleanBody = String(body ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
   const content = `${fm}\n${cleanBody}\n`;
 
-  fs.mkdirSync(path.dirname(absPath), { recursive: true });
   const existed = fs.existsSync(absPath);
-  fs.writeFileSync(absPath, content, 'utf8');
-
-  const syncResult = sync ? applySync(root, { check: false, force }) : null;
+  const change = { relPath, content };
+  const syncResult = sync ? synchronizeProject(root, planProjections(root, change), { force, change }) : null;
+  if (!sync) commitCanonicalChange(rulesDir(root), change);
   return {
     ok: syncResult ? syncResult.ok : true,
     action: existed ? 'updated' : 'created',
@@ -4003,10 +4068,9 @@ function removeRule(repoRoot, name, { sync = true } = {}) {
     };
   }
 
-  fs.unlinkSync(absPath);
-  removeEmptyParentDirs(path.dirname(absPath), [rulesDir(root)]);
-
-  const syncResult = sync ? applySync(root, { check: false }) : null;
+  const change = { relPath, content: null };
+  const syncResult = sync ? synchronizeProject(root, planProjections(root, change), { change }) : null;
+  if (!sync) commitCanonicalChange(rulesDir(root), change);
   return {
     ok: syncResult ? syncResult.ok : true,
     removed: `${RULES_DIR_NAME}/${relPath}`,
@@ -4018,6 +4082,12 @@ function removeRule(repoRoot, name, { sync = true } = {}) {
 
 
 const args = new Set(process.argv.slice(2));
+for (const arg of args) {
+  if (arg === '--check' || arg === '--force') continue;
+  console.error('Unsupported embedded sync argument: ' + arg +
+    (arg === '--pull' ? '. Use rulebook hub sync to refresh subscriptions.' : '. Expected --check or --force.'));
+  process.exit(1);
+}
 const check = args.has('--check');
 const force = args.has('--force');
 const repoRoot = resolveRepoRoot(process.cwd());

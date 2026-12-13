@@ -5,12 +5,16 @@ description: Test, validate, and debug Rulebook directly from a local git checko
 status: stable
 tags: [development, testing, mcp, hot-reload, packaging, pre-commit, hooks, website]
 generated:
-  by: rulebook/0.7.0
-  at: "2026-12-12T21:04:08Z"
-stale_after: "2027-06-12T21:04:08Z"
+  by: rulebook/0.8.0
+  at: "2026-12-13T15:00:00Z"
+stale_after: "2027-06-11T15:00:00Z"
 ---
 
 # Local Development & Zero-Install Testing
+
+## Typed regression tests
+
+Use Node 24 and run `npm ci` in the repository root for development. Run `npm run typecheck` for strict checking of the new TypeScript modules and `npm run test:typed` for the CLI regression suite. Run `npm run coverage` to exercise both the existing JavaScript tests and the TypeScript tests and measure the executed runtime under `lib/` and `scripts/`. The website, hooks, and Studio need separate checks. Runtime installations require no development dependencies.
 
 Rulebook ships a zero-dependency local development harness (`tools/dev.mjs`) and dual MCP manifests so you can develop, test, and smoke-check live repository code across all three agent harnesses without overwriting an installed marketplace copy.
 

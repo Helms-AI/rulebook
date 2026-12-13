@@ -43,7 +43,9 @@ jobs:
         run: node .rules/sync.mjs --check
       - name: Validate local site deployment configuration
         run: node site/scripts/validate-deploy-config.mjs --site-dir site
-      - run: npm test
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run coverage
       - run: npm install -g @anthropic-ai/claude-code@2.1.339
       - name: Strict-validate the repository root
         run: claude plugin validate --strict .

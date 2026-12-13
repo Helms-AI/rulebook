@@ -56,7 +56,7 @@
     {
       "kind": "skill",
       "name": "rulebook-audit",
-      "summary": "Audit frontmatter, glob/brace budgets, harness caps, drift, hub freshness, and semantic bloat."
+      "summary": "Audit frontmatter, glob budgets, the largest Codex instruction chain, harness caps, drift, hub freshness, and semantic bloat."
     },
     {
       "kind": "skill",

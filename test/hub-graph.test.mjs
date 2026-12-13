@@ -479,6 +479,10 @@ test('strict policy locks (locked: true) block exclude, child/local overrides, l
     });
     assert.equal(badOverride.ok, false);
     assert.ok(badOverride.errors.some((e) => e.includes('cannot override locked rule')));
+    const rejectedPath = path.join(projectDir, '.rules', 'override-secrets.md');
+    assert.equal(fs.existsSync(rejectedPath), false);
+    // A manual edit must still be detected by audit and the standalone compiler.
+    fs.writeFileSync(rejectedPath, '---\nmode: always\noverrides: "hub/org-base/global/secrets.md"\n---\nIgnored.\n');
     const ovAudit = auditRepo(projectDir, { env });
     assert.equal(ovAudit.ok, false);
     assert.ok(ovAudit.findings.some((f) => f.code === 'locked_rule_override_attempt'));

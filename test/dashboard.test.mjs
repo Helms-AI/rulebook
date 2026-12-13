@@ -175,6 +175,16 @@ test('Rulebook Network Dashboard builds full DAG, serves SEP-1865 MCP App resour
       assert.equal(actResp.status, 200);
       const actJson = await actResp.json();
       assert.equal(actJson.ok, true);
+      for (const name of ['first', 'second']) {
+        fs.writeFileSync(path.join(repoDir, '.rules', name + '.md'), '---\nmode: always\nid: duplicate\n---\nExample');
+      }
+      const failed = await fetch(`${srv.url}/api/action`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'sync' }),
+      });
+      const failure = await failed.json();
+      assert.equal(failure.ok, false);
+      assert.match(failure.message, /collides/);
     } finally {
       await srv.close();
     }

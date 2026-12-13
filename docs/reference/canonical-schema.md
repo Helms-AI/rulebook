@@ -6,17 +6,23 @@ status: stable
 tags: [schema, frontmatter, config, globs, specification]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T05:52:47Z"
-stale_after: "2027-06-11T05:52:47Z"
+  at: "2026-12-13T15:00:00Z"
+stale_after: "2027-06-11T15:00:00Z"
 ---
 
 # Canonical Schema & Frontmatter
 
 Every canonical rule is a UTF-8 Markdown file (without BOM) stored under `.rules/**/*.md` (project scope) or `~/.config/rulebook/rules/**/*.md` (global scope). Root `README.md` and dotfiles/dot-directories inside `.rules/` are ignored during rule discovery.
 
+## Shared project instructions
+
+Project `AGENTS.md` is shared by enabled Claude, Codex and Antigravity readers. An `always` rule targeting only an extra adapter such as Copilot stays out of that file. When the target list includes some but not all enabled shared readers, compilation reports an error. Use a native modular rule or select all shared readers. Global instruction files have independent targets.
+
+Managed sections preserve text outside their markers. Repair incomplete or repeated markers before syncing. Removing the last managed Copilot rule retains surrounding notes. Synchronized rule edits and removals check the proposed rule set and projection conflicts before writing. With `--no-sync`, you are responsible for checking the complete set after editing.
+
 ## Canonical Rule Frontmatter (`lib/frontmatter.mjs`)
 
-Rulebook enforces a strict allowlist of 8 YAML frontmatter keys (`ALLOWED_RULE_KEYS`). Unknown keys fail validation and block `sync`.
+Rulebook enforces a strict allowlist of 9 YAML frontmatter keys (`ALLOWED_RULE_KEYS`). Unknown keys fail validation and block `sync`.
 
 | Key | Type | Required | Constraints & Behavior |
 | :--- | :--- | :--- | :--- |
@@ -24,7 +30,7 @@ Rulebook enforces a strict allowlist of 8 YAML frontmatter keys (`ALLOWED_RULE_K
 | `description` | `string` | Required for `on-demand` & `manual`; recommended for `glob` | Used in Antigravity `description:`, Claude skill `description:`, and Codex `## Modular Rules Index` |
 | `paths` | `string[]` | **Required for `mode: glob`** | Non-empty list of repo-relative glob patterns (ignored with a warning on other modes) |
 | `id` | `string` | Optional | Matches `/^[a-z0-9][a-z0-9._-]*$/`; overrides the path-derived flat slug and enables explicit cross-layer replacement |
-| `harnesses` | `string[]` | Optional | Non-empty subset of `["claude", "codex", "antigravity"]`; defaults to all enabled harnesses in config |
+| `harnesses` | `string[]` | Optional | Non-empty subset of `["claude", "codex", "antigravity", "cursor", "copilot", "windsurf"]`; defaults to all enabled harnesses in config |
 | `priority` | `integer` | Optional | Sort order for `mode: always` rules in `AGENTS.md` (default `50`, ascending; tie-broken alphabetically by `relPath`) |
 | `overrides` | `string` | Optional | Target hub rule replaced by this higher-precedence rule: `"hub/<hub>/<relPath>"` (repo local or later hub) or `"<parent-hub>/<relPath>"` (child hub shorthand) |
 | `locked` | `boolean` | Optional | Policy lock (default `false`); blocks downstream child hubs and repositories from excluding (`locked_rule_excluded`), overriding (`locked_rule_override_attempt`), or locally modifying (`locked_rule_tampered`) the rule |

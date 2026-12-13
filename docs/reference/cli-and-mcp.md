@@ -5,9 +5,9 @@ description: Complete catalog of Rulebook's 35 zero-dependency stdio MCP tools, 
 status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
-  by: rulebook/0.7.0
-  at: "2026-12-12T00:10:00Z"
-stale_after: "2027-06-11T00:00:00Z"
+  by: rulebook/0.8.0
+  at: "2026-12-13T15:00:00Z"
+stale_after: "2027-06-11T15:00:00Z"
 ---
 
 # CLI & MCP Reference
@@ -85,7 +85,7 @@ Served via `resources/list` and `resources/read`:
 
 - **Claude Code Mod (`hooks/register.tsx`):** Slash commands `/rulebook`, `/rb-sync`, `/rb-optimize [--apply]`, and `/rb-dashboard`, interactive four-view terminal/desktop `Pane` (`01 // topology`, `02 // hubs`, `03 // rules`, `04 // scopes`; summary strip `hubs: N · packs: N · rules: N · policies: N · hygiene: N/100`; buttons `Sync projections`, `Refresh`, `Open topology in browser`, and `Apply N quick wins` when any are ready), `AbovePrompt` quick-win band, and sandbox-safe `Bash` policy guard (`npm run test:claude`).
 - **Specialist Subagent (`rulebook-curator`):** Shipped for both Antigravity (`agents/rulebook-curator.md`) and Claude Code (`claude-agents/rulebook-curator.md`).
-- **Embedded CI sync:** `node .rules/sync.mjs [--check] [--force]` (written by `init --embed-sync`; zero dependencies, Node 18+).
+- **Embedded CI sync:** `node .rules/sync.mjs [--check] [--force]` (written by `init --embed-sync`; zero dependencies, Node 18+). Unknown flags fail before writing. Refresh subscriptions with `node scripts/rulebook.mjs hub sync` from the checkout. The embedded compiler reads the local snapshot only.
 - **Zero-install local dev:** `npm run dev:check`, `npm run dev:claude`, `npm run dev:codex`, `npm run dev:antigravity` (implemented in `tools/dev.mjs`). See [Local Development & Zero-Install Testing](../workflows/local-development.md).
 
 ## Environment Variables
