@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:45:00Z"
-stale_after: "2027-06-11T23:45:00Z"
+  at: "2026-12-13T23:58:00Z"
+stale_after: "2027-06-11T23:58:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -120,6 +120,10 @@ A project or global pull journals rule and policy replacements, removals and the
 ## Cloneless Multi-Provider Streaming Transports
 
 Provider adapters validate response fields before creating snapshots or continuing writes. The synchronous worker bridge gives each operation a private reply channel, checks its reply and closes the channel even after a timeout. A timeout leaves the remote outcome uncertain. Check remote state before repeating a write.
+
+A failed Gist file download aborts the snapshot. Drive folder listings stop on a repeated page token. Drive folder writes support upserts and reject a batch containing deletions before changing any file. Archive writes can include deletions. S3 and R2 prefix writes report failed deletes. Inspect the destination before retrying a batch because earlier object updates may have succeeded.
+
+Automatic ZIP and TAR root detection preserves a top-level `rules/`, `policies/` or `packs/` directory even when it is the only directory present.
 
 The snapshot builder checks JSON document shapes before normalizing a hub. It preserves policy diagnostics alongside valid entries. The snapshot includes indexes for packs, rules and policies. Rulebook can rebuild these indexes from serialized entries when crossing worker boundaries. Without a provider revision, the same file paths and contents yield the same revision regardless of arrival order.
 

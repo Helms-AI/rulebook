@@ -110,3 +110,12 @@ test('root files survive automatic filtering, including blank hub metadata',()=>
   assert.equal(extractTarEntries(createTarArchive(null)).files.size,0);
   assert.equal(extractTarEntries(createTarArchive({README:'note'}),{stripFirstComponent:'auto'}).files.size,0);
 });
+
+test('single canonical directories are not mistaken for wrappers in ZIP and TAR',()=>{
+  for(const name of ['rules/a.md','policies/check.json','packs/base.json']){
+    const files={[name]:'sample'};
+    for(const archive of [createZipArchive(files),createTarArchive(files)]){
+      assert.equal(extractAutoArchive(archive,{stripFirstComponent:'auto'}).files.get(name),'sample');
+    }
+  }
+});

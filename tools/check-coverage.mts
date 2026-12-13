@@ -14,6 +14,8 @@ const required = [
   'lib/governance.mjs',
   'lib/guard-provider.mjs',
   'lib/cli-options.mjs',
+  'lib/directory-watch.mjs',
+  'lib/workspace-scan.mjs',
   'lib/optimizers/extraction.mjs',
   'lib/harness-registry.mjs',
   'lib/hub-catalog.mjs',

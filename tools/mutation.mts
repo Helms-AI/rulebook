@@ -10,6 +10,8 @@ interface MutationSuite {
 }
 const suites: readonly MutationSuite[] = [
   {module:'harness-registry',extension:'mjs',testFilter:'--test-name-pattern="registry snapshots|all combinations"'},
+  {module:'workspace-scan',extension:'mjs'},
+  {module:'directory-watch',extension:'mjs'},
   {module:'guard-provider',extension:'mjs'},
   {module:'config-decode',extension:'mjs'},
   {module:'hub-packs',extension:'mjs'},

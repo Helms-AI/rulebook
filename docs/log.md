@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Documented [transport failures and archive root handling](workflows/hub-and-packs.md#cloneless-multi-provider-streaming-transports) and the [shared watcher fallback](workflows/local-development.md#typed-regression-tests). Raised CI floors to 96% lines and statements, 99% functions and 86% branches.
+
 - Extended strict checking to the full plugin runtime, raised line and statement floors to 95% and documented [CLI and MCP validation](reference/cli-and-mcp.md#input-validation), dashboard action errors and workspace byte counts.
 
 - Updated GitHub links and setup examples for the repositories now owned by Helms-AI. The installed marketplace alias remains `ryanhelms`.
