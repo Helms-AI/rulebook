@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Added typed configuration validation and recoverable [project and global configuration migration](workflows/global-and-migration.md), with interruption tests after each file replacement.
 - Split [Harness SPI discovery, registration and policy evaluation](getting-started/overview.md#harness-spi-dispatch) into typed modules and tested version ranking, binding precedence and transport fallback.
 - Added typed [reference queries](reference/cli-and-mcp.md) and [optimizer scorecards](workflows/optimization-and-hygiene.md#domain-analyzers--safe-auto-fixes) with full utility and interview coverage gates. Added mutation testing of the shared optimizer utilities.
 - Typed [hot reload](workflows/local-development.md), retained healthy MCP workers after failed handshakes and fixed dashboard port reuse and custom HTML notifications.

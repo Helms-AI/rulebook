@@ -106,6 +106,7 @@ test('source watcher checks syntax, ignores editor noise, and rebuilds Studio af
   const custom = join(root, 'assets', 'preview.html');
   const build = join(root, 'studio', 'build-dashboard.mjs');
   writeFileSync(build, 'throw Error("build interrupted")');
+  const source = join(root, 'lib', 'code.mjs');
   const watcher = createPluginSourceWatcher({
     pluginRoot: root, debounceMs: 40, env: { RULEBOOK_DASHBOARD_HTML: custom },
     onBackendReload: change => backend.push(change.relPath),
@@ -113,12 +114,18 @@ test('source watcher checks syntax, ignores editor noise, and rebuilds Studio af
     onUiBundleChange: change => html.push(change.absPath),
   });
   try {
+    // Some recursive watches arm asynchronously. Repeat the invalid save until
+    // a syntax diagnostic confirms the watcher has received it.
+    const pulse = setInterval(() => writeFileSync(source, 'const ='), 500);
+    try {
+      await until(() => diagnostics.some(msg => msg.includes('syntax error')));
+    } finally {
+      clearInterval(pulse);
+    }
     writeFileSync(join(root, 'lib', 'file.swp'), '');
     writeFileSync(join(root, 'references', 'data.txt'), '');
-    writeFileSync(join(root, 'lib', 'code.mjs'), 'const =');
-    await until(() => diagnostics.some(msg => msg.includes('syntax error')));
     assert.equal(backend.length, 0);
-    writeFileSync(join(root, 'lib', 'code.mjs'), 'export const ok = true;');
+    writeFileSync(source, 'export const ok = true;');
     await until(() => backend.includes('lib/code.mjs'));
     writeFileSync(join(root, 'references', 'guide.md'), 'hello');
     await until(() => backend.includes('references/guide.md'));

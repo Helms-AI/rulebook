@@ -5,9 +5,9 @@ description: Manage user-level cross-harness rules under ~/.config/rulebook/ and
 status: stable
 tags: [global, migration, brownfield, cursor, execpolicy]
 generated:
-  by: rulebook/0.4.0
-  at: "2026-12-11T10:48:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  by: rulebook/0.9.0
+  at: "2026-12-13T22:30:00Z"
+stale_after: "2027-06-11T22:30:00Z"
 ---
 
 # Global Scope & Brownfield Migration
@@ -63,6 +63,8 @@ node scripts/rulebook.mjs config migrate --global
 node scripts/rulebook.mjs config migrate --repo . --apply
 node scripts/rulebook.mjs config migrate --global --apply
 ```
+
+Rulebook validates known configuration fields before planning a migration. A project migration commits the configuration, local path map, ignore entries and lockfile in one recoverable batch. Global migration groups its configuration and lockfile. Malformed local overrides or locks are left unchanged with a warning. After an interrupted write, previews report a pending transaction. Run the same apply command again to restore the original files before retrying. Recovery stops if it detects a conflicting edit. See [sync recovery](projections-and-ci.md#applying-a-change).
 
 After migrating a repository that uses an embedded `.rules/sync.mjs`, re-run `node scripts/rulebook.mjs init --repo . --embed-sync` (or regenerate `.rules/sync.mjs`) and `node .rules/sync.mjs --check` so CI uses the v3 offline compiler.
 

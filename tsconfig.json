@@ -27,6 +27,8 @@
   "include": [
     "lib/**/*.mts",
     "lib/adapters.mjs",
+    "lib/config.mjs",
+    "lib/config-decode.mjs",
     "lib/docs.mjs",
     "lib/frontmatter.mjs",
     "lib/globs.mjs",

@@ -1107,9 +1107,105 @@ function fromCommaGlobs(rawGlobs, { stripLeadingGlobstar = false } = {}) {
 }
 
 
+// Config files can contain extension fields. Check known fields and retain unknown keys on round trips.
+/** @import { Decoder, FieldChecks, ProjectSource, GlobalSource, LocalSource, ManifestSource, HubLock, Subscription, Budget } from './config-contracts.mjs' */
+
+/** @param {unknown} value @returns {value is string} */
+const configText = value => typeof value === 'string';
+/** @param {unknown} value @returns {value is number} */
+const configNumber = value => typeof value === 'number' && Number.isFinite(value);
+/** @param {unknown} value @returns {value is boolean} */
+const configFlag = value => typeof value === 'boolean';
+/** @param {unknown} value @returns {value is string | null} */
+const nullableText = value => value === null || configText(value);
+/** @param {unknown} value @returns {value is object} */
+const configObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
+
+/** @template T @param {Decoder<T>} check @returns {Decoder<T[]>} */
+function configList(check) {
+  return value => Array.isArray(value) && value.every(check);
+}
+/** @template T @param {Decoder<T>} check @returns {Decoder<Record<string,T>>} */
+function configMap(check) {
+  /** @param {unknown} value @returns {value is Record<string,T>} */
+  function matches(value) {
+    return configObject(value) && Object.values(value).every(check);
+  }
+  return matches;
+}
+/** @template {object} T @param {FieldChecks<T>} checks @returns {Decoder<Partial<T>>} */
+function configShape(checks) {
+  /** @param {unknown} value @returns {value is Partial<T>} */
+  function matches(value) {
+    if (!configObject(value)) return false;
+    for (const key in checks) {
+      if (!Object.hasOwn(value,key)) continue;
+      const input = /** @type {unknown} */ (Object.getOwnPropertyDescriptor(value,key)?.value);
+      if (!checks[key](input)) return false;
+    }
+    return true;
+  }
+  return matches;
+}
+const configTexts = configList(configText);
+const hubLocationFields = {name:configText, remote:configText, path:configText, transport:configText, ref:configText};
+/** @type {Decoder<Partial<Subscription>>} */
+const subscriptionData = configShape({
+  ...hubLocationFields, enabled:configFlag, packs:configTexts, include:configTexts, exclude:configTexts,
+});
+/** @type {Decoder<Partial<Budget>>} */
+const budgetData = configShape({
+  agentsMdMaxBytes:configNumber, codexCombinedMaxBytes:configNumber, claudeRecommendedLines:configNumber,
+  antigravityRuleMaxBytes:configNumber, antigravityAlwaysMaxTokens:configNumber,
+});
+const versionFields = {version:configNumber,initialized:configFlag,initializedAt:configText,pluginVersion:configText};
+const commonFields = {
+  claudeOnDemand:configText,claudeManual:configText,codexIndex:configFlag,claudeShim:configText,
+  budgets:budgetData,hubs:configList(subscriptionData),hub:subscriptionData,
+};
+/** @type {Decoder<ProjectSource>} */
+const projectSource = configShape({
+  ...versionFields,...commonFields,scope:configText,harnesses:configTexts,agentsMdMode:configText,
+});
+/** @type {Decoder<GlobalSource>} */
+const globalSource = configShape({
+  ...versionFields,defaultHarnesses:configTexts,claudeShim:configText,defaultHub:nullableText,
+  autoInit:configShape({enabled:configFlag,global:configFlag,project:configFlag,autoAbsorb:configFlag,
+    optimizeHints:configFlag,excludePaths:configTexts,allowedOrgs:configTexts}),
+  global:configShape({...commonFields,installed:configFlag,rootFileMode:configText,
+    harnesses: value => value === 'auto' || configTexts(value)}),
+  hubs:configMap(configShape({...hubLocationFields,defaultBranch:configText,registeredAt:configText})),
+});
+/** @type {Decoder<LocalSource>} */
+const localSource = configShape({hubLocalPath:configText,hubLocalPaths:configMap(configText)});
+/** @type {Decoder<ManifestSource>} */
+const manifestSource = configShape({
+  version:configNumber, files:configTexts,claudeShim: value => value === 'rules' || value === 'root',
+  managedSettingsEntries:configMap(configShape({allow:configTexts,ask:configTexts,deny:configTexts})),
+});
+/** @type {Decoder<HubLock>} */
+const lockSource = configShape({
+  version:configNumber, hub:configText, remote:configText, ref:configText, commit:nullableText,
+  pulledAt:configText,resolvedOrder:configTexts,
+  files:configMap(configShape({source:configText,sha256:configText,locked:configFlag,hub:nullableText,viaHubs:configTexts})),
+  hubs:configMap(configShape({direct:configFlag,via:configTexts,parents:configTexts,remote:configText,ref:configText,
+    commit:nullableText,packs:configTexts,requiredPacks:configTexts,include:configTexts,exclude:configTexts})),
+});
+
+/** @template T @param {string} text @param {Decoder<T>} check @returns {T} */
+function decodeConfig(text, check) {
+  const input = /** @type {unknown} */ (JSON.parse(text));
+  if (!check(input)) throw new Error('Unexpected field types in configuration document');
+  return input;
+}
+
+
 // Repository & global config (v3), canonical rule discovery, v2->v3 config migration, and safe path utilities.
 
 
+
+
+/** @import { ProjectConfig, ProjectSource, GlobalConfig, GlobalSource, GlobalOptions, Subscription, Homes, LoadedProject, LoadedGlobal, LocalSource, LoadedLocal, CanonicalRule, RuleChange, Manifest, HubLock, LockedFile, LockedHub, MigrationOptions, MigrationChange, Migration } from './config-contracts.mjs' */
 
 
 
@@ -1130,7 +1226,9 @@ const HUB_LOCK_VERSION = 2;
 
 const PLUGIN_VERSION = (() => {
   try {
-    return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.3.0';
+    const pkg = /** @type {unknown} */ (JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')));
+    if (pkg && typeof pkg === 'object' && 'version' in pkg && typeof pkg.version === 'string' && pkg.version) return pkg.version;
+    return '0.3.0';
   } catch {
     return '0.3.0';
   }
@@ -1187,14 +1285,17 @@ const DEFAULT_GLOBAL_CONFIG = Object.freeze({
   defaultHub: null,
 });
 
+/** @param {string} filePath @returns {string} */
 function toPosix(filePath) {
   return filePath.split(path.sep).join('/');
 }
 
+/** @param {string} relPath @returns {boolean} */
 function isHubRuleRelPath(relPath) {
   return toPosix(relPath).startsWith(`${HUB_SUBDIR_NAME}/`);
 }
 
+/** @param {string} relPath @returns {string|null} */
 function extractHubNameFromRelPath(relPath) {
   const posix = toPosix(relPath);
   if (!posix.startsWith(`${HUB_SUBDIR_NAME}/`)) return null;
@@ -1205,6 +1306,7 @@ function extractHubNameFromRelPath(relPath) {
 
 // Normalize an `overrides:` frontmatter target from either project form ("hub/<hub>/<rel>" or ".rules/hub/<hub>/<rel>")
 // or child-hub form ("<hub>/<rel>") into canonical materialized relPath ("hub/<hub>/<rel>").
+/** @param {unknown} rawTarget @returns {string|null} */
 function normalizeOverrideTarget(rawTarget) {
   if (typeof rawTarget !== 'string' || !rawTarget.trim()) return null;
   let cleaned = toPosix(rawTarget.trim()).replace(/^\/+/, '');
@@ -1236,6 +1338,7 @@ function normalizeOverrideTarget(rawTarget) {
 }
 
 // Resolve a relative path safely inside a base root (prevents path traversal).
+/** @param {string} baseDir @param {string} relPath @returns {string} */
 function resolveInside(baseDir, relPath) {
   const resolvedBase = path.resolve(baseDir);
   const resolvedTarget = path.resolve(resolvedBase, relPath);
@@ -1246,6 +1349,7 @@ function resolveInside(baseDir, relPath) {
 }
 
 // Find the repository root from a starting directory (nearest ancestor with `.rules` or `.git`, else startDir).
+/** @param {string} [startDir] @returns {string} */
 function resolveRepoRoot(startDir = process.cwd()) {
   const absStart = path.resolve(startDir);
   let cur = absStart;
@@ -1258,90 +1362,111 @@ function resolveRepoRoot(startDir = process.cwd()) {
   }
 }
 
+/** @param {string} repoRoot @returns {string} */
 function rulesDir(repoRoot) {
   return path.join(path.resolve(repoRoot), RULES_DIR_NAME);
 }
 
+/** @param {string} repoRoot @returns {string} */
 function configPath(repoRoot) {
   return path.join(rulesDir(repoRoot), CONFIG_FILE_NAME);
 }
 
+/** @param {string} repoRoot @returns {string} */
 function localConfigPath(repoRoot) {
   return path.join(rulesDir(repoRoot), LOCAL_CONFIG_FILE_NAME);
 }
 
+/** @param {string} repoRoot @returns {string} */
 function manifestPath(repoRoot) {
   return path.join(rulesDir(repoRoot), MANIFEST_FILE_NAME);
 }
 
+/** @param {string} repoRoot @returns {string} */
 function hubLockPath(repoRoot) {
   return path.join(rulesDir(repoRoot), HUB_LOCK_FILE_NAME);
 }
 
+/** @param {string} repoRoot @returns {string} */
 function policiesDir(repoRoot) {
   return path.join(rulesDir(repoRoot), POLICIES_SUBDIR_NAME);
 }
 
+/** @param {string} repoRoot @returns {string} */
 function backupsDir(repoRoot) {
   return path.join(rulesDir(repoRoot), BACKUPS_SUBDIR_NAME);
 }
 
+/** @param {string} repoRoot @returns {string} */
 function lastNoticePath(repoRoot) {
   return path.join(rulesDir(repoRoot), LAST_NOTICE_FILE_NAME);
 }
 
+/** @param {string} repoRoot @returns {boolean} */
 function isInitialized(repoRoot) {
   return fs.existsSync(configPath(repoRoot));
 }
 
 // Global home & harness directories (respecting env overrides for portability & isolated tests).
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function resolveGlobalHome(env = process.env) {
-  if (env.RULEBOOK_HOME) return path.resolve(env.RULEBOOK_HOME);
-  if (env.XDG_CONFIG_HOME) return path.join(path.resolve(env.XDG_CONFIG_HOME), 'rulebook');
-  const home = env.HOME || env.USERPROFILE || os.homedir();
+  if (env['RULEBOOK_HOME']) return path.resolve(env['RULEBOOK_HOME']);
+  if (env['XDG_CONFIG_HOME']) return path.join(path.resolve(env['XDG_CONFIG_HOME']), 'rulebook');
+  const home = env['HOME'] || env['USERPROFILE'] || os.homedir();
   return path.join(path.resolve(home), '.config', 'rulebook');
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalConfigPath(env = process.env) {
   return path.join(resolveGlobalHome(env), CONFIG_FILE_NAME);
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalRulesDir(env = process.env) {
   return path.join(resolveGlobalHome(env), 'rules');
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalManifestPath(env = process.env) {
   return path.join(resolveGlobalHome(env), MANIFEST_FILE_NAME);
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalHubLockPath(env = process.env) {
   return path.join(resolveGlobalHome(env), HUB_LOCK_FILE_NAME);
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalCacheDir(env = process.env) {
   return path.join(resolveGlobalHome(env), 'cache');
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalPoliciesDir(env = process.env) {
   return path.join(resolveGlobalHome(env), POLICIES_SUBDIR_NAME);
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalBackupsDir(env = process.env) {
   return path.join(resolveGlobalHome(env), 'backups');
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalLastNoticePath(env = process.env) {
   return path.join(resolveGlobalHome(env), 'last-notice.json');
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalRegistryPath(env = process.env) {
   return path.join(resolveGlobalHome(env), REGISTRY_FILE_NAME);
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function globalNudgeStatePath(env = process.env) {
   return path.join(resolveGlobalHome(env), NUDGE_STATE_FILE_NAME);
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @returns {Homes} */
 function resolveHarnessHomes(env = process.env) {
   // Guard with typeof so standalone `.rules/sync.mjs` (which strips imports) still evaluates safely.
   if (typeof resolveHarnessHomesFromSpi === 'function') {
@@ -1355,25 +1480,27 @@ function resolveHarnessHomes(env = process.env) {
       windsurf: res.windsurf,
     };
   }
-  const home = path.resolve(env.HOME || env.USERPROFILE || os.homedir());
+  const home = path.resolve(env['HOME'] || env['USERPROFILE'] || os.homedir());
   return {
-    claude: env.CLAUDE_CONFIG_DIR ? path.resolve(env.CLAUDE_CONFIG_DIR) : path.join(home, '.claude'),
-    codex: env.CODEX_HOME ? path.resolve(env.CODEX_HOME) : path.join(home, '.codex'),
-    antigravity: env.GEMINI_CONFIG_DIR
-      ? path.resolve(env.GEMINI_CONFIG_DIR)
+    claude: env['CLAUDE_CONFIG_DIR'] ? path.resolve(env['CLAUDE_CONFIG_DIR']) : path.join(home, '.claude'),
+    codex: env['CODEX_HOME'] ? path.resolve(env['CODEX_HOME']) : path.join(home, '.codex'),
+    antigravity: env['GEMINI_CONFIG_DIR']
+      ? path.resolve(env['GEMINI_CONFIG_DIR'])
       : path.join(home, '.gemini', 'config'),
-    cursor: env.CURSOR_CONFIG_DIR ? path.resolve(env.CURSOR_CONFIG_DIR) : path.join(home, '.cursor'),
-    copilot: env.COPILOT_CONFIG_DIR ? path.resolve(env.COPILOT_CONFIG_DIR) : path.join(home, '.copilot'),
-    windsurf: env.WINDSURF_CONFIG_DIR
-      ? path.resolve(env.WINDSURF_CONFIG_DIR)
+    cursor: env['CURSOR_CONFIG_DIR'] ? path.resolve(env['CURSOR_CONFIG_DIR']) : path.join(home, '.cursor'),
+    copilot: env['COPILOT_CONFIG_DIR'] ? path.resolve(env['COPILOT_CONFIG_DIR']) : path.join(home, '.copilot'),
+    windsurf: env['WINDSURF_CONFIG_DIR']
+      ? path.resolve(env['WINDSURF_CONFIG_DIR'])
       : path.join(home, '.codeium', 'windsurf'),
   };
 }
 
+/** @param {Partial<Subscription>|null} raw @returns {Subscription|undefined} */
 function normalizeHubSubscription(raw) {
   if (!raw || typeof raw !== 'object') return undefined;
+  /** @type {Subscription} */
   const sub = {
-    enabled: raw.enabled !== false,
+    enabled: raw.enabled !== false, packs: [], include: [], exclude: [],
   };
   if (raw.name) sub.name = String(raw.name);
   if (raw.remote) sub.remote = String(raw.remote);
@@ -1390,13 +1517,15 @@ function normalizeHubSubscription(raw) {
   return sub;
 }
 
+/** @param {Partial<Subscription>[]|undefined} rawHubs @returns {Subscription[]} */
 function normalizeHubSubscriptions(rawHubs) {
   if (!Array.isArray(rawHubs)) return [];
   return rawHubs
-    .map((entry) => normalizeHubSubscription(entry))
-    .filter(Boolean);
+    .map(normalizeHubSubscription)
+    .filter(entry => entry !== undefined);
 }
 
+/** @param {ProjectSource} [raw] @returns {ProjectConfig} */
 function normalizeConfig(raw = {}) {
   const cleanRaw = { ...raw };
   delete cleanRaw.hub; // v3 uses hubs[] only; legacy raw.hub is checked during validation
@@ -1415,11 +1544,13 @@ function normalizeConfig(raw = {}) {
   return merged;
 }
 
+/** @param {ProjectConfig} cfg @param {ProjectSource|null} [raw] @param {readonly string[]} [supported] @returns {string[]} */
 function validateConfig(cfg, raw = null, supported = VALID_HARNESSES) {
   const errors = [];
   if (!cfg || typeof cfg !== 'object') {
     return ['Config must be a JSON object'];
   }
+  /** @type {ProjectSource} */
   const source = raw && typeof raw === 'object' ? raw : cfg;
 
   if (cfg.version !== CONFIG_VERSION) {
@@ -1483,13 +1614,14 @@ function validateConfig(cfg, raw = null, supported = VALID_HARNESSES) {
   return errors;
 }
 
+/** @param {string} repoRoot @param {readonly string[]} [supported] @returns {LoadedProject} */
 function loadConfig(repoRoot, supported = VALID_HARNESSES) {
   const file = configPath(repoRoot);
   if (!fs.existsSync(file)) {
     return { exists: false, config: normalizeConfig({ initialized: false }), raw: null, needsMigration: false, errors: [] };
   }
   try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const parsed = decodeConfig(fs.readFileSync(file, 'utf8'), projectSource);
     const config = normalizeConfig(parsed);
     const errors = validateConfig(config, parsed, supported);
     const needsMigration = parsed.version !== CONFIG_VERSION || parsed.hub !== undefined;
@@ -1500,11 +1632,12 @@ function loadConfig(repoRoot, supported = VALID_HARNESSES) {
       config: normalizeConfig({ initialized: false }),
       raw: null,
       needsMigration: false,
-      errors: [`Failed to parse ${RULES_DIR_NAME}/${CONFIG_FILE_NAME}: ${err.message}`],
+      errors: [`Failed to parse ${RULES_DIR_NAME}/${CONFIG_FILE_NAME}: ${err instanceof Error ? err.message : String(err)}`],
     };
   }
 }
 
+/** @param {string} repoRoot @param {ProjectSource} cfg @returns {void} */
 function saveProjectConfig(repoRoot, cfg) {
   const file = configPath(repoRoot);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1512,30 +1645,32 @@ function saveProjectConfig(repoRoot, cfg) {
   fs.writeFileSync(file, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8');
 }
 
+/** @param {string} repoRoot @returns {boolean} */
 function ensureRulesGitignore(repoRoot) {
   const giFile = path.join(rulesDir(repoRoot), '.gitignore');
-  const required = [LOCAL_CONFIG_FILE_NAME, `${BACKUPS_SUBDIR_NAME}/`, LAST_NOTICE_FILE_NAME];
-  if (!fs.existsSync(giFile)) {
-    fs.mkdirSync(path.dirname(giFile), { recursive: true });
-    fs.writeFileSync(giFile, `${required.join('\n')}\n`, 'utf8');
-    return true;
-  }
-  const existing = fs.readFileSync(giFile, 'utf8');
-  const lines = existing.split(/\r?\n/).map((l) => l.trim());
-  const missing = required.filter((entry) => !lines.includes(entry));
-  if (missing.length > 0) {
-    const next = `${existing.trimEnd()}\n${missing.join('\n')}\n`;
-    fs.writeFileSync(giFile, next, 'utf8');
-    return true;
-  }
-  return false;
+  const original = fs.existsSync(giFile) ? fs.readFileSync(giFile,'utf8') : null;
+  const next = rulesIgnoreContent(original);
+  if (next === original) return false;
+  fs.mkdirSync(path.dirname(giFile), { recursive: true });
+  fs.writeFileSync(giFile, next, 'utf8');
+  return true;
 }
 
+/** @param {string|null} original @returns {string} */
+function rulesIgnoreContent(original) {
+  const required = [LOCAL_CONFIG_FILE_NAME, BACKUPS_SUBDIR_NAME + '/', LAST_NOTICE_FILE_NAME];
+  if (original === null) return required.join('\n') + '\n';
+  const lines = new Set(original.split(/\r?\n/).map(line => line.trim()));
+  const missing = required.filter(entry => !lines.has(entry));
+  return missing.length ? original.trimEnd() + '\n' + missing.join('\n') + '\n' : original;
+}
+
+/** @param {string} repoRoot @returns {LoadedLocal} */
 function loadProjectLocalConfig(repoRoot) {
   const file = localConfigPath(repoRoot);
   if (!fs.existsSync(file)) return { exists: false, data: { hubLocalPaths: {} } };
   try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const parsed = decodeConfig(fs.readFileSync(file, 'utf8'), localSource);
     const raw = parsed && typeof parsed === 'object' ? parsed : {};
     const hubLocalPaths = raw.hubLocalPaths && typeof raw.hubLocalPaths === 'object' ? { ...raw.hubLocalPaths } : {};
     return {
@@ -1550,6 +1685,7 @@ function loadProjectLocalConfig(repoRoot) {
   }
 }
 
+/** @param {string} repoRoot @param {LocalSource} data @returns {void} */
 function saveProjectLocalConfig(repoRoot, data) {
   ensureRulesGitignore(repoRoot);
   const file = localConfigPath(repoRoot);
@@ -1559,10 +1695,12 @@ function saveProjectLocalConfig(repoRoot, data) {
   fs.writeFileSync(file, `${JSON.stringify(clean, null, 2)}\n`, 'utf8');
 }
 
+/** @param {GlobalSource} [raw] @param {readonly string[]} [supported] @returns {GlobalConfig} */
 function normalizeGlobalConfig(raw = {}, supported = VALID_HARNESSES) {
   const rawGlobal = raw.global && typeof raw.global === 'object' ? raw.global : {};
   const cleanGlobal = { ...rawGlobal };
   delete cleanGlobal.hub;
+  /** @type {GlobalOptions} */
   const globalSection = {
     ...DEFAULT_GLOBAL_CONFIG.global,
     ...cleanGlobal,
@@ -1603,8 +1741,10 @@ function normalizeGlobalConfig(raw = {}, supported = VALID_HARNESSES) {
   };
 }
 
+/** @param {GlobalConfig} cfg @param {GlobalSource|null} [raw] @returns {string[]} */
 function validateGlobalConfig(cfg, raw = null) {
   const errors = [];
+  /** @type {GlobalSource} */
   const source = raw && typeof raw === 'object' ? raw : cfg;
   if (source?.claudeShim !== undefined || source?.global?.claudeShim !== undefined) {
     errors.push('claudeShim is a project-only option');
@@ -1643,13 +1783,14 @@ function validateGlobalConfig(cfg, raw = null) {
   return errors;
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @param {readonly string[]} [supported] @returns {LoadedGlobal} */
 function loadGlobalConfig(env = process.env, supported = VALID_HARNESSES) {
   const file = globalConfigPath(env);
   if (!fs.existsSync(file)) {
     return { exists: false, path: file, config: normalizeGlobalConfig({}), raw: null, needsMigration: false, errors: [] };
   }
   try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const parsed = decodeConfig(fs.readFileSync(file, 'utf8'), globalSource);
     const config = normalizeGlobalConfig(parsed, supported);
     const errors = validateGlobalConfig(config, parsed);
     const needsMigration = parsed.version !== CONFIG_VERSION || parsed.global?.hub !== undefined;
@@ -1661,11 +1802,12 @@ function loadGlobalConfig(env = process.env, supported = VALID_HARNESSES) {
       config: normalizeGlobalConfig({}),
       raw: null,
       needsMigration: false,
-      errors: [`Failed to parse ${file}: ${err.message}`],
+      errors: [`Failed to parse ${file}: ${err instanceof Error ? err.message : String(err)}`],
     };
   }
 }
 
+/** @param {GlobalSource} cfg @param {NodeJS.ProcessEnv} [env] @returns {string} */
 function saveGlobalConfig(cfg, env = process.env) {
   const file = globalConfigPath(env);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1676,6 +1818,7 @@ function saveGlobalConfig(cfg, env = process.env) {
 
 // Convert a canonical relative path (e.g. "frontend/react.md") to a flat, collision-free slug
 // ("frontend--react") safe for Antigravity flat `.agents/rules/<slug>.md` and Claude skills.
+/** @param {string} relPath @returns {string} */
 function slugFromRelPath(relPath) {
   const posix = toPosix(relPath).replace(/\.md$/i, '');
   const parts = posix
@@ -1692,6 +1835,7 @@ function slugFromRelPath(relPath) {
 }
 
 // Normalize a user-provided rule name or relative path into a safe `.rules/`-relative `.md` path.
+/** @param {string} nameOrPath @returns {string} */
 function normalizeRuleRelPath(nameOrPath) {
   if (typeof nameOrPath !== 'string' || !nameOrPath.trim()) {
     throw new Error('Rule name must be a non-empty string');
@@ -1714,6 +1858,7 @@ function normalizeRuleRelPath(nameOrPath) {
   return cleaned;
 }
 
+/** @param {string} baseDir @param {string} [currentDir] @param {string[]} [acc] @returns {string[]} */
 function walkMarkdownFiles(baseDir, currentDir = baseDir, acc = []) {
   if (!fs.existsSync(currentDir)) return acc;
   const entries = fs.readdirSync(currentDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
@@ -1732,6 +1877,7 @@ function walkMarkdownFiles(baseDir, currentDir = baseDir, acc = []) {
 }
 
 // Discover and parse all canonical rule files under any base rules directory.
+/** @param {string} baseDir @param {string} [sourcePrefix] @param {RuleChange|null} [change] @returns {CanonicalRule[]} */
 function loadCanonicalRulesFromDir(baseDir, sourcePrefix = RULES_DIR_NAME, change = null) {
   const relPaths = walkMarkdownFiles(baseDir);
   if (change) {
@@ -1745,17 +1891,18 @@ function loadCanonicalRulesFromDir(baseDir, sourcePrefix = RULES_DIR_NAME, chang
   }
   return relPaths.map((relPath) => {
     const absPath = path.join(baseDir, relPath);
-    const raw = change?.relPath === relPath ? change.content : fs.readFileSync(absPath, 'utf8');
+    const raw = change && change.relPath === relPath && change.content !== null ? change.content : fs.readFileSync(absPath, 'utf8');
     const parsed = parseFrontmatter(raw);
-    const hasExplicitId = typeof parsed.data.id === 'string' && parsed.data.id.trim() !== '';
-    const slug = hasExplicitId ? parsed.data.id : slugFromRelPath(relPath);
+    const explicitId = typeof parsed.data.id === 'string' && parsed.data.id.trim() ? parsed.data.id : null;
+    const hasExplicitId = explicitId !== null;
+    const slug = explicitId ?? slugFromRelPath(relPath);
     const hubName = extractHubNameFromRelPath(relPath);
     return {
       relPath,
       sourcePath: `${sourcePrefix}/${relPath}`,
       absPath,
       slug,
-      explicitId: hasExplicitId ? parsed.data.id : null,
+      explicitId,
       hasExplicitId,
       hubName,
       fromHub: Boolean(hubName),
@@ -1773,14 +1920,16 @@ function loadCanonicalRulesFromDir(baseDir, sourcePrefix = RULES_DIR_NAME, chang
 }
 
 // Discover and parse all canonical rule files under `<repoRoot>/.rules/` recursively.
+/** @param {string} repoRoot @param {RuleChange|null} [change] @returns {CanonicalRule[]} */
 function loadCanonicalRules(repoRoot, change = null) {
   return loadCanonicalRulesFromDir(rulesDir(repoRoot), RULES_DIR_NAME, change);
 }
 
+/** @param {string} file @returns {Manifest} */
 function readManifestAt(file) {
   if (!fs.existsSync(file)) return { version: 1, files: [], managedSettingsEntries: {} };
   try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const parsed = decodeConfig(fs.readFileSync(file, 'utf8'), manifestSource);
     return {
       version: parsed.version ?? 1,
       files: Array.isArray(parsed.files) ? parsed.files.map(toPosix) : [],
@@ -1795,34 +1944,39 @@ function readManifestAt(file) {
   }
 }
 
+/** @param {string} repoRoot @returns {Manifest} */
 function readManifest(repoRoot) {
   return readManifestAt(manifestPath(repoRoot));
 }
 
+/** @param {string} file @returns {HubLock|null} */
 function readHubLockAt(file) {
   if (!fs.existsSync(file)) return null;
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return decodeConfig(fs.readFileSync(file, 'utf8'), lockSource);
   } catch {
     return null;
   }
 }
 
+/** @param {HubLock|null} lock @param {Subscription|null} [fallbackSub] @returns {HubLock|null} */
 function upgradeHubLockV1ToV2(lock, fallbackSub = null) {
   if (!lock || typeof lock !== 'object' || lock.version === HUB_LOCK_VERSION) return null;
   const hubName = lock.hub || fallbackSub?.name || null;
+  /** @type {Record<string,LockedFile>} */
   const nextFiles = {};
   const prevFiles = lock.files && typeof lock.files === 'object' ? lock.files : {};
   for (const [matRel, meta] of Object.entries(prevFiles)) {
     const fileHub = extractHubNameFromRelPath(matRel) || hubName;
     nextFiles[matRel] = {
       hub: fileHub,
-      source: meta.source,
-      sha256: meta.sha256,
+      ...(meta.source !== undefined ? {source:meta.source} : {}),
+      ...(meta.sha256 !== undefined ? {sha256:meta.sha256} : {}),
       locked: Boolean(meta.locked),
       viaHubs: [],
     };
   }
+  /** @type {Record<string,LockedHub>} */
   const hubs = {};
   if (hubName) {
     hubs[hubName] = {
@@ -1848,6 +2002,7 @@ function upgradeHubLockV1ToV2(lock, fallbackSub = null) {
 }
 
 // Explicit v1/v2 -> v3 migration for project or global config, local.json, and hub-lock.json.
+/** @param {MigrationOptions} [options] @returns {Migration} */
 function migrateConfig({
   repoRoot = null,
   scope = 'project',
@@ -1855,8 +2010,41 @@ function migrateConfig({
   env = process.env,
 } = {}) {
   const isGlobal = scope === 'global';
+  /** @type {MigrationChange[]} */
   const changes = [];
+  /** @type {string[]} */
   const warnings = [];
+
+  if (!isGlobal && !repoRoot) {
+    return { ok: false, scope: 'project', dryRun, error: 'repoRoot is required for project config migration' };
+  }
+  const root = path.resolve(repoRoot ?? '.');
+  const location = isGlobal ? journalLocation(globalRulesDir(env), env) : journalLocation(rulesDir(root), env);
+  recoverFiles(location, dryRun);
+  /** @type {Map<string,string|null>} */
+  const originals = new Map();
+  /** @type {Map<string,string>} */
+  const desired = new Map();
+  /** @param {string} file @returns {string} */
+  function readOriginal(file) {
+    const text = fs.readFileSync(file, 'utf8');
+    originals.set(file, text);
+    return text;
+  }
+  /** @param {string} file @returns {HubLock|null} */
+  function migrationLock(file) {
+    if (!fs.existsSync(file)) return null;
+    try {
+      return decodeConfig(readOriginal(file), lockSource);
+    } catch {
+      warnings.push('Could not parse ' + file + ', left unchanged');
+      return null;
+    }
+  }
+  /** @param {string} file @param {ProjectConfig | GlobalConfig | HubLock | LocalSource} value */
+  function stage(file, value) {
+    desired.set(file, JSON.stringify(value, null, 2) + '\n');
+  }
 
   if (isGlobal) {
     const cfgFile = globalConfigPath(env);
@@ -1870,7 +2058,7 @@ function migrateConfig({
       };
     }
 
-    const rawCfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+    const rawCfg = decodeConfig(readOriginal(cfgFile), globalSource);
     const legacyHub = rawCfg.global?.hub ? normalizeHubSubscription(rawCfg.global.hub) : null;
     const existingHubs = normalizeHubSubscriptions(rawCfg.global?.hubs);
     const mergedHubs = [...existingHubs];
@@ -1899,20 +2087,21 @@ function migrateConfig({
       });
     }
 
-    const rawLock = readHubLockAt(lockFile);
+    const rawLock = migrationLock(lockFile);
     const nextLock = upgradeHubLockV1ToV2(rawLock, legacyHub);
     if (nextLock) {
       changes.push({
         file: lockFile,
         action: 'migrate_hub_lock_v2',
-        fromVersion: rawLock.version ?? 1,
+        fromVersion: rawLock?.version ?? 1,
         toVersion: HUB_LOCK_VERSION,
       });
     }
 
     if (!dryRun) {
-      if (cfgNeedsUpdate) saveGlobalConfig(nextCfg, env);
-      if (nextLock) fs.writeFileSync(lockFile, `${JSON.stringify(nextLock, null, 2)}\n`, 'utf8');
+      if (cfgNeedsUpdate) stage(cfgFile, nextCfg);
+      if (nextLock) stage(lockFile, nextLock);
+      commitDurably(location, desired, originals);
     }
 
     return {
@@ -1926,11 +2115,6 @@ function migrateConfig({
     };
   }
 
-  if (!repoRoot) {
-    return { ok: false, scope: 'project', dryRun, error: 'repoRoot is required for project config migration' };
-  }
-
-  const root = path.resolve(repoRoot);
   const cfgFile = configPath(root);
   const locFile = localConfigPath(root);
   const lockFile = hubLockPath(root);
@@ -1945,7 +2129,7 @@ function migrateConfig({
     };
   }
 
-  const rawCfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+  const rawCfg = decodeConfig(readOriginal(cfgFile), projectSource);
   const legacyHub = rawCfg.hub ? normalizeHubSubscription(rawCfg.hub) : null;
   const existingHubs = normalizeHubSubscriptions(rawCfg.hubs);
   const mergedHubs = [...existingHubs];
@@ -1975,7 +2159,7 @@ function migrateConfig({
   let nextLocal = null;
   if (fs.existsSync(locFile)) {
     try {
-      const rawLocal = JSON.parse(fs.readFileSync(locFile, 'utf8'));
+      const rawLocal = decodeConfig(readOriginal(locFile), localSource);
       if (rawLocal && typeof rawLocal === 'object' && typeof rawLocal.hubLocalPath === 'string') {
         const hubName = legacyHub?.name || mergedHubs[0]?.name || path.basename(rawLocal.hubLocalPath);
         const hubLocalPaths = {
@@ -1996,21 +2180,28 @@ function migrateConfig({
     }
   }
 
-  const rawLock = readHubLockAt(lockFile);
+  const rawLock = migrationLock(lockFile);
   const nextLock = upgradeHubLockV1ToV2(rawLock, legacyHub);
   if (nextLock) {
     changes.push({
       file: `${RULES_DIR_NAME}/${HUB_LOCK_FILE_NAME}`,
       action: 'migrate_hub_lock_v2',
-      fromVersion: rawLock.version ?? 1,
+      fromVersion: rawLock?.version ?? 1,
       toVersion: HUB_LOCK_VERSION,
     });
   }
 
   if (!dryRun) {
-    if (cfgNeedsUpdate) saveProjectConfig(root, nextCfg);
-    if (nextLocal) saveProjectLocalConfig(root, nextLocal);
-    if (nextLock) fs.writeFileSync(lockFile, `${JSON.stringify(nextLock, null, 2)}\n`, 'utf8');
+    if (cfgNeedsUpdate) stage(cfgFile, nextCfg);
+    if (nextLocal) {
+      const ignoreFile = path.join(rulesDir(root), '.gitignore');
+      const ignore = fs.existsSync(ignoreFile) ? readOriginal(ignoreFile) : null;
+      originals.set(ignoreFile, ignore);
+      desired.set(ignoreFile, rulesIgnoreContent(ignore));
+      stage(locFile, nextLocal);
+    }
+    if (nextLock) stage(lockFile, nextLock);
+    commitDurably(location, desired, originals);
   }
 
   return {
@@ -4289,7 +4480,7 @@ function synchronizeProject(root, plan, { check = false, force = false, change =
 
 // Build a self-contained zero-dependency `.rules/sync.mjs` script by bundling the core pure ESM files.
 function buildEmbeddedSyncScript(libDir) {
-  const files = ['transaction.mjs', 'journal.mjs', 'governance.mjs', 'frontmatter.mjs', 'globs.mjs', 'config.mjs', 'harness-registry.mjs', 'adapters.mjs', 'policy.mjs', 'compiler.mjs'];
+  const files = ['transaction.mjs', 'journal.mjs', 'governance.mjs', 'frontmatter.mjs', 'globs.mjs', 'config-decode.mjs', 'config.mjs', 'harness-registry.mjs', 'adapters.mjs', 'policy.mjs', 'compiler.mjs'];
   const header = [
     '#!/usr/bin/env node',
     `// rulebook-sync-version: ${PLUGIN_VERSION}`,

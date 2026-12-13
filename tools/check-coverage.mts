@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 
 const required = [
   'lib/adapters.mjs',
+  'lib/config-decode.mjs',
   'lib/docs.mjs',
   'lib/frontmatter.mjs',
   'lib/globs.mjs',
