@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Scoped [automatic hub commits](workflows/hub-and-packs.md#local-hub-commits) to literal paths. Typed hub registration and added a replaceable snapshot source.
+
 - Shared [hub decoding](workflows/hub-and-packs.md#shared-hub-decoding) between local and streamed sources and preserved transport hints during manifest updates.
 - Typed the [dashboard watch bus](workflows/local-development.md), kept pending updates visible to existing listeners and removed Git from watch discovery.
 

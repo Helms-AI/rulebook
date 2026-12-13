@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:20:00Z"
-stale_after: "2027-06-11T23:20:00Z"
+  at: "2026-12-13T23:25:00Z"
+stale_after: "2027-06-11T23:25:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -95,9 +95,13 @@ When `hub_browse`, `hub_store`, `hub_subscribe`, `hub_extend`, or `hub_sync` res
 4. **Relative `path`** declared on the hub entry in `.rules/config.json` or parent `extends` (only non-absolute paths).
 5. **Cloneless Remote Stream (`lib/transports/`)** — streams `rulebook-hub.json`, `packs/*.json`, `rules/**/*.md`, and `policies/*.json` directly into memory (`sourceType: "stream"`) with **zero `git clone`** on disk across 8 remote schemes (`github`, `gist`, `gitlab`, `ssh`, `gdrive`, `s3`, `r2`, `https`), falling back to `~/.config/rulebook/cache/<hub>` only for `file://` or explicit `--transport git` remotes.
 
+## Local hub commits
+
+Automatic commits use literal paths for the files touched by Rulebook. Unrelated staged changes remain staged, including during the first commit and when removing tracked files. An unchanged hub operation leaves the current commit intact.
+
 ## Shared hub decoding
 
-Local and streamed hubs use the same parser for pack documents and parent selection. Local names retain suffixes such as `.git`, while streaming uses transport naming conventions. Rewriting a local manifest retains parent transport hints and distinguishes explicit empty pack lists from omitted selections.
+Local and streamed hubs use the same parser for policy files, pack documents and parent selection. The hub target adapter accepts a snapshot source for live reads and virtual URI lookups. Local names retain suffixes such as `.git`, while streaming uses transport naming conventions. Rewriting a local manifest retains parent transport hints and distinguishes explicit empty pack lists from omitted selections.
 
 ## Pack resolution and pull recovery
 
