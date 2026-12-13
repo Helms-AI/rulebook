@@ -6,8 +6,8 @@ status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T22:36:00Z"
-stale_after: "2027-06-11T22:36:00Z"
+  at: "2026-12-13T22:55:00Z"
+stale_after: "2027-06-11T22:55:00Z"
 ---
 
 # CLI & MCP Reference
@@ -17,6 +17,8 @@ Rulebook exposes both a **CLI** (`node scripts/rulebook.mjs <command>`) and a ze
 Most `rules_*` and `hub_subscribe` / `hub_sync` tools accept `scope: "project" | "global"` (default `"project"`) and optional `repo_path` (CLI equivalents: `--global` or `--repo <dir>`).
 
 ## Input validation
+
+Explicit policy guard order uses the first occurrence of each provider ID. The environment order takes priority over workspace and user orders. Eligible providers outside the explicit list follow in discovery order.
 
 Each MCP command uses its advertised input schema for handler types and validation. Missing required arguments, wrong value types and unsupported enum values return JSON-RPC error `-32602`. The MCP server validates policy entries before calling the handler. Use `tools/list` to check which inputs each tool accepts.
 

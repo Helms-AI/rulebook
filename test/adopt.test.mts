@@ -124,3 +124,63 @@ test('event absorption respects scope, reports changes and validates notices',t=
     assert.equal(readLastNotice(opts),null);
   }
 });
+
+import {initRepo,applySync} from '../lib/compiler.mjs';
+import {upsertPolicy} from '../lib/policy.mjs';
+
+test('adoption classifies provider triggers, ignores symlinks and skips provider readmes',t=>{
+  const repoRoot=home(t);
+  const env={HOME:repoRoot,RULEBOOK_HOME:join(repoRoot,'state'),HARNESS_SPI_HOME:join(repoRoot,'spi')};
+  for(const [file,fields] of [
+    ['.gemini/config/rules/glob.md','trigger: glob\nglob: src/**'],
+    ['.gemini/config/rules/choice.md','trigger: model_decision'],
+    ['.gemini/config/rules/fallback.md','trigger: glob'],
+    ['.gemini/config/rules/README.md','trigger: manual'],
+    ['.cursor/rules/core.mdc','alwaysApply: true'],
+    ['.cursor/rules/desc.mdc','description: Optional'],
+    ['.windsurf/rules/site.md','trigger: glob\nglobs: ["site/**","web/**"]'],
+    ['.windsurf/rules/base.md','trigger: always_on'],
+    ['.github/instructions/top.instructions.md','description: all'],
+    ['.agents/rules/README.md','trigger: always_on'],
+    ['.claude/rules/.ignore.md','paths: docs/**'],
+  ] as const)write(join(repoRoot,file),'---\n'+fields+'\n---\n'+file);
+  fs.symlinkSync(join(repoRoot,'.cursor/rules/core.mdc'),join(repoRoot,'CLAUDE.md'));
+  const discovered=discoverUnmanagedScopeFiles({env,scope:'global'});
+  assert.deepEqual(discovered.rules.map(r=>r.mode).sort(),['always','glob','on-demand','on-demand','on-demand']);
+  const project=discoverUnmanagedScopeFiles({env,repoRoot});
+  assert.ok(project.skipped.some(s=>s.reason==='symlink'));
+  assert.ok(project.rules.some(r=>r.harness==='windsurf' && r.mode==='glob'));
+  assert.ok(project.rules.some(r=>r.harness==='copilot' && r.mode==='always'));
+  assert.ok(!project.rules.some(r=>r.absPath.includes('README')||r.absPath.includes('.ignore')));
+  const global=adoptScope({env,scope:'global',harnesses:['cursor','antigravity']});
+  assert.ok(global.ok,JSON.stringify(global).slice(0,300));
+});
+
+test('absorption preserves locked policies, skips invalid input and targets an unambiguous canonical rule',t=>{
+  const repoRoot=home(t);
+  const env={HOME:repoRoot,RULEBOOK_HOME:join(repoRoot,'state'),HARNESS_SPI_HOME:join(repoRoot,'spi')};
+  const options={env,repoRoot,dryRun:true};
+  assert.ok(initRepo(repoRoot,{harnesses:['codex'],embedSync:false}).ok);
+  const agents=join(repoRoot,'AGENTS.md');
+  fs.appendFileSync(agents,'\nLocal addition\n');
+  const preview=absorbHarnessChanges({...options,targetFiles:[agents]});
+  assert.ok(preview.ok && preview.absorbed[0]?.targetRel==='core.md',JSON.stringify(preview));
+  const dir=join(repoRoot,'.codex/rules');
+  const invalid=join(dir,'invalid.rules');
+  write(invalid,"prefix_rule(pattern=['bad']");
+  const skipped=absorbHarnessChanges({...options,targetFiles:[invalid]});
+  assert.ok(skipped.ok && skipped.absorbedCount===0);
+  for(const locked of [true,false]){
+    const policy=upsertPolicy({env,repoRoot,id:'test',locked,rules:[{kind:'command',pattern:['demo'],decision:'prompt'}]});
+    assert.ok(policy.ok);
+    assert.ok(applySync(repoRoot).ok);
+    const file=join(dir,'rulebook-test.rules');
+    fs.appendFileSync(file,"\nprefix_rule(pattern=['added'])\n");
+    const result=absorbHarnessChanges({...options,targetFiles:[file]});
+    assert.ok('absorbed' in result);
+    assert.equal(result.ok,!locked,JSON.stringify(result));
+    if(locked)assert.equal(result.lockedRefusals[0]?.code,'locked_rule_tampered');
+    else assert.equal(result.absorbed[0]?.policyId,'test');
+    assert.doesNotMatch(fs.readFileSync(policy.file,'utf8'),/added/);
+  }
+});

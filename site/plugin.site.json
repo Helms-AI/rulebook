@@ -3,7 +3,7 @@
   "displayName": "Rulebook",
   "version": "0.9.0",
   "headline": "Author agent rules & policies once, compile across 6 harnesses",
-  "summary": "Manage canonical project and global rules for Claude Code, OpenAI Codex, Google Antigravity, Cursor, GitHub Copilot and Windsurf. The strictly checked, zero-dependency runtime shares six harness adapters across compilers, previews, audits and Harness SPI providers. Use centralized hubs, streaming transports with explicit partial-write errors, validated Starlark policy imports, recoverable migrations, verified restores, lifecycle hooks, hub update suggestions and live dashboard snapshots from a typed CLI and MCP server. Contributors can check staged versions locally and review Plugin Forge drift reports on pull requests.",
+  "summary": "Manage canonical project and global rules for Claude Code, OpenAI Codex, Google Antigravity, Cursor, GitHub Copilot and Windsurf. The strictly checked, zero-dependency runtime shares six harness adapters across compilers, previews, audits and Harness SPI providers. Use centralized hubs, streaming transports with paginated bucket reads and explicit partial-write errors, validated Starlark policy imports, recoverable migrations, verified restores, lifecycle hooks, hub update suggestions and live dashboard snapshots from a typed CLI and MCP server. Contributors can check staged versions locally and review Plugin Forge drift reports on pull requests.",
   "marketplace": "Helms-AI/marketplace",
   "marketplaceAlias": "ryanhelms",
   "repository": "https://github.com/Helms-AI/rulebook",

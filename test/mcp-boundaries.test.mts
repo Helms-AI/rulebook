@@ -190,3 +190,42 @@ test('SSE reconnect prioritizes UI reload over stale data and handles Last-Event
     } finally {await reader.cancel();}
   }
 });
+
+test('global MCP previews, missing hubs and invalid drafts return actionable responses',async t=>{
+  const f=setup(t);
+  delete f.env['RULEBOOK_NO_AUTO_BOOTSTRAP'];
+  const stream=new PassThrough();
+  await serveMcp(Readable.from(['{"jsonrpc":"2.0","method":"ping","id":1}\n']),stream,f);
+  assert.equal(stream.readableLength>0,true);
+  const global={scope:'global'};
+  await invoke(f,'rules_init',{...global,force:true});
+  await invoke(f,'rules_init',{force:true});
+  for(const scope of ['project','global']){
+    const options={scope,mode:'glob',name:'missing-paths',body:'Content'};
+    assert.match(await invoke(f,'rules_upsert',options),/guidance/);
+    assert.match(await invoke(f,'rules_restore',{scope,backup_id:'absent'}),/false/);
+  }
+  for(const tool of ['rules_migrate_config','rules_bootstrap','rules_adopt','rules_absorb']){
+    assert.match(await invoke(f,tool,{...global,dry_run:true}),/dryRun|absorbedCount/);
+  }
+  await invoke(f,'rules_migrate',{dry_run:true});
+  await invoke(f,'rules_simulate',{...global,harness:'codex'});
+  await invoke(f,'hub_sync',{...global,check:true});
+  await invoke(f,'hub_init',{from_global:true,hub_path:f.hub,dry_run:true});
+  const remote='github:sample/example';
+  await invoke(f,'hub_init',{from_global:true,remote,dry_run:true,pack:'base',include_policies:false,
+    policy_ids:[],link_global:false,commit:false,default_branch:'next'});
+  for(const tool of ['hub_extend','hub_browse','hub_store']){
+    assert.match(await invoke(f,tool,{hub_name:'missing'}),/false/);
+  }
+  assert.match(await invoke(f,'docs_read',{uri:'missing'},true),/not found/);
+  await invoke(f,'hub_init',{hub_path:f.hub,name:'team',git_init:false,commit:false});
+  const team={hub_path:f.hub,hub_name:'team'};
+  await invoke(f,'hub_extend',{...team,parent_name:'parent'});
+  await invoke(f,'hub_store',{...team,from_repo_rule:'core',dry_run:true});
+  await invoke(f,'hub_store',{...team,policy_id:'invalid',dry_run:true});
+  await invoke(f,'hub_sync',{...team,push:true,dry_run:true});
+  await invoke(f,'hub_subscribe',{...team,...global,pull:false});
+  await invoke(f,'hub_subscribe',{...global,action:'reorder',order:['team']});
+  await invoke(f,'hub_subscribe',{...global,action:'unsubscribe',hub_name:'team'});
+});

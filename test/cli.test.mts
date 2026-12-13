@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -55,7 +55,7 @@ test('CLI round trips project and global authoring, lifecycle, optimization and 
   for (const scope of [[], ['--global']]) {
     run(['init', ...scope, '--harnesses', 'codex'], /"ok": true/);
     run(['upsert', 'feature', ...scope, '--mode', 'glob', '--path', 'src/**', '--harness', 'codex',
-      '--body-stdin', '--owner', 'team', '--priority', '4'], /"ok": true/, 'Feature guidance');
+      '--body-stdin', '--locked=false', '--owner', 'team', '--priority', '4'], /"ok": true/, 'Feature guidance');
     run(['list', ...scope], /feature.md/);
     run(['read', 'feature', ...scope], /Feature guidance/);
     reject(['read', 'missing', ...scope], /not found|does not exist/i);
@@ -66,7 +66,7 @@ test('CLI round trips project and global authoring, lifecycle, optimization and 
     run(['restore', ...scope], /backups/i);
     run(['config', 'migrate', ...scope], /"ok": true/);
     for(const input of ['{}','{"data":{"scope":"global"}}','{"data":{"scope":"unknown"}}','{','']){
-      run(['absorb', ...scope, '--dry-run', '--from-event'], /"ok": true/, input);
+      run(['absorb', ...scope, '--dry-run', '--from-event', '--file','AGENTS.md'], /"ok": true/, input);
     }
     run(['remove', 'feature', ...scope], /feature.md/);
   }
@@ -130,7 +130,7 @@ test('CLI hub errors, personal export preview and local policy storage', t => {
     reject(['hub', command, '--hub', 'absent'], /not registered|could not be resolved/);
   }
   run(['init', '--global'], /"ok": true/);
-  run(['hub', 'export-personal', join(home, 'personal'), '--name', 'personal', '--dry-run'], /"dryRun": true/);
+  run(['hub', 'export-personal', join(home, 'personal'), '--name', 'personal','--pack','mine', '--dry-run'], /"dryRun": true/);
   const hub = join(home, 'central');
   run(['hub', 'init', hub, '--name', 'central'], /"ok": true/);
   reject(['hub', 'push', '--hub', 'central', '--dry-run'], /no git remote/);
@@ -138,4 +138,75 @@ test('CLI hub errors, personal export preview and local policy storage', t => {
   writeFileSync(policy, JSON.stringify({ id: 'example', description: 'Example',
     rules: [{ kind: 'command', pattern: ['fixture', 'format'], decision: 'prompt', justification: 'Fixture' }] }));
   run(['hub', 'store-policy', policy, '--hub', 'central', '--pack', 'base', '--dry-run'], /"dryRun": true/);
+});
+
+test('global policies, subscription controls and explicit optimization profiles',t=>{
+  const {home,repo,run,reject}=sandbox(t);
+  const team=join(home,'team');
+  const parent=join(home,'parent');
+  run(['init','--global','--no-codex-index'],/true/);
+  run(['init','--repo',repo,'--no-codex-index'],/true/);
+  run(['providers','--global'],/harness/i);
+  run(['hub','init',team,'--no-git-init','--no-commit'],/team/);
+  run(['hub','init',parent,'--no-git-init','--no-commit'],/parent/);
+  for(const op of ['search','read'])reject(['hub',op,'--hub','team'],/Usage/);
+  reject(['hub','reorder'],/Usage/);
+  run(['hub','extend',team,'--parent','parent','--parent-path',parent,'--pack','base','--include','guide.md',
+    '--exclude','ignore.md','--required-pack','base','--no-commit'],/"ok": true/);
+  run(['hub','extend',team,'--remove','--parent','parent','--no-commit'],/"ok": true/);
+  run(['hub','store','--hub','team','--name','guide','--mode','glob','--path','src/**','--harness','codex',
+    '--priority','4','--locked','--body','Apply guidance','--pack','guide','--pack-extends','base','--no-commit'],/guide.md/);
+  run(['hub','store','--hub','team','--from-repo-rule','core','--dry-run'],/dryRun/);
+  run(['hub','subscribe','--global','--hub','team','--pack','guide','--position','0'],/"ok": true/);
+  run(['hub','reorder','--order','team','--global'],/"ok": true/);
+  run(['hub','sync','--global','--check'],/inSync/);
+  run(['hub','unsubscribe','--global','--hub','team'],/"ok": true/);
+  const file=join(home,'rules.json');
+  writeFileSync(file,'{"id":"bad","rules":[false]}');
+  reject(['policy','upsert','--file',file],/rule/i);
+  writeFileSync(file,JSON.stringify({id:'fixture',scope:'project',env:{RULEBOOK_HOME:join(home,'other')},
+    rules:[{kind:'command',pattern:['format'],decision:'prompt'}]}));
+  run(['policy','upsert','--global','--file',file],/"sync":/);
+  run(['policy','--global'],/fixture/);
+  run(['policy','check','--global','--','format','a'],/prompt/);
+  run(['hub','store-policy','--hub','team','--global','--from-policy','fixture','--locked','--pack-extends','base','--dry-run'],/fixture/);
+  run(['hub','store-policy','--hub','team','--file',file,'--description','custom','--dry-run'],/custom/);
+  const source=join(home,'copy.rules');
+  writeFileSync(source,"prefix_rule(pattern=['format'], decision='allow')");
+  run(['policy','import','--global','--file',source],/copy/);
+  run(['policy','remove','--global','--id','copy'],/"sync":/);
+  run(['policy','remove','--global','fixture','--no-sync'],/fixture/);
+  run(['optimize','--staged','--json','--repo',repo],/shouldNudge/);
+  run(['optimize','rule_storage','--scope','project','--keep-backups','2','--max-age-days','3','--apply','--dry-run'],/dryRun/);
+  reject(['optimize','--global','--action','missing','--dry-run'],/unknownActionIds/);
+  reject(['optimize','unknown','--apply'],/Unknown optimization domain/);
+});
+
+test('dashboard CLI serves a local snapshot and shuts down with and without supervision',{timeout:60000},async t=>{
+  const {home,repo}=sandbox(t);
+  for(const supervised of [false,true]){
+    const child=spawn(process.execPath,[resolve('scripts/rulebook.mjs'),'dashboard','--no-open','--port','0',
+      ...(supervised?[]:['--no-hot-reload'])],{cwd:repo,env:{HOME:home,PATH:process.env['PATH'],
+        RULEBOOK_HOME:join(home,'config'),HARNESS_SPI_HOME:join(home,'spi'),NODE_V8_COVERAGE:process.env['NODE_V8_COVERAGE']}});
+    const exited=new Promise<number|null>(resolve=>child.once('exit',resolve));
+    try {
+      const url=await new Promise<string>((resolve,reject)=>{
+        let text='';
+        const timer=setTimeout(()=>reject(new Error('No dashboard URL')),20000);
+        child.on('error',reject);
+        child.once('exit',()=>{clearTimeout(timer);reject(new Error('Dashboard stopped before serving'));});
+        child.stdout.setEncoding('utf8').on('data',(chunk:string)=>{
+          text+=chunk;
+          const match=text.match(/http:\/\/127\.0\.0\.1:\d+/);
+          if(match){clearTimeout(timer);resolve(match[0]);}
+        });
+      });
+      const reply=await fetch(url+'/api/dashboard',{signal:AbortSignal.timeout(10000)});
+      assert.equal(reply.status,200);
+      assert.match(await reply.text(),/"workspaces"/);
+    } finally {
+      child.kill('SIGTERM');
+      assert.equal(await exited,0);
+    }
+  }
 });

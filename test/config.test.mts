@@ -83,3 +83,56 @@ for (const scope of ['project','global'] as const) {
     assert.ok(again.ok && again.alreadyCurrent);
   });
 }
+
+import {resolveGlobalHome,loadCanonicalRules,validateGlobalConfig,normalizeGlobalConfig} from '../lib/config.mjs';
+import os from 'node:os';
+
+test('home precedence, reserved filenames and incomplete local manifests',t=>{
+  const root=workspace(t);
+  assert.equal(resolveGlobalHome({XDG_CONFIG_HOME:root}),join(root,'rulebook'));
+  assert.equal(resolveGlobalHome({USERPROFILE:root}),join(root,'.config/rulebook'));
+  assert.equal(resolveGlobalHome({}),join(os.homedir(),'.config/rulebook'));
+  mkdirSync(rulesDir(root));
+  writeFileSync(join(rulesDir(root),'README.md'),'not a rule');
+  assert.deepEqual(loadCanonicalRules(root),[]);
+  const local=join(rulesDir(root),'local.json');
+  writeFileSync(local,'{}');
+  assert.deepEqual(loadProjectLocalConfig(root).data.hubLocalPaths,{});
+  assert.deepEqual(readManifestAt(local).files,[]);
+  assert.deepEqual(validateGlobalConfig(normalizeGlobalConfig({})),[]);
+});
+
+test('legacy locks preserve source identities, select hub fallbacks and merge local paths',t=>{
+  for(const name of ['team','']){
+    const repoRoot=workspace(t);
+    const env={HOME:repoRoot,RULEBOOK_HOME:join(repoRoot,'global')};
+    const sub={name,packs:['b','a'],include:['file'],exclude:['skip']};
+    const hubs=name?[sub]:[];
+    const legacy={remote:'local',ref:'feature',commit:'abc',files:{
+      'hub/parent/rule.md':{source:'rule.md',sha256:'sample'},'hub/partial':{},'local.md':{},
+    }};
+    const dir=rulesDir(repoRoot);
+    mkdirSync(dir);
+    mkdirSync(env.RULEBOOK_HOME);
+    writeFileSync(join(dir,'config.json'),JSON.stringify({hubs}));
+    writeFileSync(join(dir,'.gitignore'),'custom\n');
+    writeFileSync(join(dir,'local.json'),JSON.stringify({hubLocalPath:'/projects/local',hubLocalPaths:{other:'existing'}}));
+    writeFileSync(join(dir,'hub-lock.json'),JSON.stringify(legacy));
+    writeFileSync(globalConfigPath(env),JSON.stringify({global:{hubs}}));
+    writeFileSync(globalHubLockPath(env),JSON.stringify(name?{hub:name}:{}));
+    for(const scope of ['project','global'] as const){
+      const result=migrateConfig({scope,repoRoot,env,dryRun:false});
+      assert.ok(result.ok,JSON.stringify(result));
+      const lock=readHubLockAt(scope==='project'?join(dir,'hub-lock.json'):globalHubLockPath(env));
+      assert.equal(lock?.version,2);
+      assert.deepEqual(lock.resolvedOrder,name?[name]:[]);
+      if(name)assert.deepEqual(lock.hubs?.[name]?.packs,['a','b']);
+      if(scope==='project'){
+        assert.equal(lock.files?.['hub/parent/rule.md']?.hub,'parent');
+        assert.equal(lock.files?.['local.md']?.hub,name||null);
+      }
+    }
+    assert.deepEqual(loadProjectLocalConfig(repoRoot).data.hubLocalPaths,{other:'existing',[name||'local']:'/projects/local'});
+    assert.match(readFileSync(join(dir,'.gitignore'),'utf8'),/^custom/);
+  }
+});

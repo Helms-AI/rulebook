@@ -6,8 +6,8 @@ status: stable
 tags: [optimize, wizard, hygiene, registry, hubs, storage, policies, nudges]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T22:45:00Z"
-stale_after: "2027-06-11T22:45:00Z"
+  at: "2026-12-13T22:55:00Z"
+stale_after: "2027-06-11T22:55:00Z"
 ---
 
 # Optimization, Machine Registry & Lifecycle Nudges
@@ -15,6 +15,8 @@ stale_after: "2027-06-11T22:45:00Z"
 While `rules_audit` enforces correctness and hard provider limits, the **Optimization Suite** (`optimize`, `optimize_rules`, `optimize_rule_storage`, `optimize_hubs`, `optimize_policies`, `optimize_apply`, and the `rulebook-optimize` skill) continuously eliminates cross-scope double-loading, broken hub subscriptions, unfactored hub overlap, stale storage artifacts, and unguarded prose prohibitions.
 
 ## How optimization decisions work
+
+Each optimizer command has a typed payload tied to its action kind. If an apply request includes an unknown action ID, Rulebook rejects the entire selection before writing files. Refresh the report and select current IDs. Rule formatting, pack cleanup and policy deduplication replace each file atomically.
 
 The second argument to `optimizeAll` accepts per-call strategies for rules, storage, hubs and policies. Each strategy supplies a domain and an `analyze` method. The aggregator checks both the declared domain and the domain in the result. Unspecified domains keep their built-in strategies. Rule comparisons reuse token and shingle indexes within a single analysis.
 

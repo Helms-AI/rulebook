@@ -168,3 +168,59 @@ test('overlap suggestions distinguish unrelated hubs, transitive parents and pro
   const exact=optimizeHubs(ctx).semanticPackets.find(p=>p.kind==='hub_inheritance_refactor' && p.title.includes('small'));
   assert.equal(exact?.similarityScore,1);
 });
+
+import {applyOptimizations,optimizeAll} from '../lib/optimizer.mjs';
+test('mixed stale action IDs do not partially apply, and normalization preserves scoped backups',t=>{
+  const {repo,env}=setup(t);
+  initRepo(repo);
+  initGlobal({env,harnesses:['codex']});
+  const project=join(repo,'.rules','project.md');
+  const global=join(globalRulesDir(env),'shared.md');
+  const body='---\nmode: always\n---\nLocal text\n';
+  put(project,body.replaceAll('\n','\r\n'));
+  put(global,'\uFEFF'+body.replace('Local','Global'));
+  const options={env,cwd:repo,domains:['rules'],scope:'both'} as const;
+  const report=optimizeAll(options);
+  const actionIds=report.actions.filter(a=>a.code==='unnormalized_rule_formatting').map(a=>a.id);
+  assert.equal(actionIds.length,2);
+  const empty=applyOptimizations(options);
+  assert.ok('message' in empty && empty.message.includes('action_ids'));
+  for(const dryRun of [true,false]){
+    const stale=applyOptimizations({...options,dryRun,actionIds:[...actionIds,'stale']});
+    assert.ok(!stale.ok && 'message' in stale);
+    assert.deepEqual(stale.unknownActionIds,['stale']);
+    assert.match(readFileSync(project,'utf8'),/\r\n/);
+    assert.match(readFileSync(global,'utf8'),/^\uFEFF/);
+  }
+  const dry=applyOptimizations({...options,actionIds,dryRun:true});
+  assert.ok('selectedCount' in dry && dry.selectedCount===2);
+  const response=applyOptimizations({...options,actionIds});
+  assert.ok('appliedCount' in response && response.appliedCount===2);
+  assert.equal(response.failedCount,0);
+  assert.deepEqual(response.backups.map(b=>b.scope).sort(),['global','project']);
+  assert.doesNotMatch(readFileSync(project,'utf8'),/\r/);
+  assert.doesNotMatch(readFileSync(global,'utf8'),/^\uFEFF/);
+});
+
+test('storage actions migrate and refresh versioned tooling in an isolated project',t=>{
+  const {repo,env}=setup(t);
+  const options={env,cwd:repo,domains:['storage'],scope:'project'} as const;
+  put(configPath(repo),'{"version":2,"initialized":true,"harnesses":["codex"]}');
+  const apply=(code:string):void=>{
+    const report=optimizeAll(options);
+    const action=report.actions.find(a=>a.code===code);
+    assert.ok(action?.autoFixable,code+' '+report.actions.map(a=>a.code));
+    const response=applyOptimizations({...options,actionIds:[action.id]});
+    assert.ok('applied' in response && response.applied[0]?.ok,code);
+  };
+  apply('legacy_config_schema');
+  assert.match(readFileSync(configPath(repo),'utf8'),/"version": 3/);
+  put(configPath(repo),'{"version":3,"initialized":true,"harnesses":["codex"]}');
+  put(join(repo,'.rules/sync.mjs'),'old');
+  apply('stale_embedded_sync_script');
+  assert.ok(readFileSync(configPath(repo),'utf8').includes(PLUGIN_VERSION));
+  assert.notEqual(readFileSync(join(repo,'.rules/sync.mjs'),'utf8'),'old');
+  put(join(repo,'.rules/.gitignore'),'custom\n');
+  apply('incomplete_rules_gitignore');
+  assert.match(readFileSync(join(repo,'.rules/.gitignore'),'utf8'),/^custom\n/);
+});

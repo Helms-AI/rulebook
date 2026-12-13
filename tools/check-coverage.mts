@@ -40,6 +40,7 @@ const required = [
   'lib/transaction.mjs',
   'lib/transports/archive.mjs',
   'lib/transports/bridge.mjs',
+  'lib/transports/pages.mjs',
   'lib/transports/provider-decode.mjs',
   'lib/transports/snapshot.mjs',
   'lib/transports/types.mjs',

@@ -19,18 +19,35 @@ export interface SharedSection {
   harnesses: string[] | null;
   sourceFiles: SourceFile[];
 }
-export type ApplyPayload =
-  | SharedSection
-  | { absPath: string }
-  | { relPath: string; keptSource?: string }
-  | { filePath: string; policyId: string }
-  | { hubName: string; ruleRelInHub?: string; includeEntry?: string; packName?: string; availablePacks?: string[] }
-  | { childHubDir: string; parentHubDir: string; childHubName: string; parentHubName: string }
-  | { packFile: string; cleanRules: string[] }
-  | { dirs: string[] }
-  | { files: string[] }
-  | { refreshEmbeddedSync: boolean; updateConfigVersion: boolean }
-  | { harnesses: string[] };
+interface CommandPayloads {
+  extract_shared_section:SharedSection;
+  normalize_rule_file:{absPath:string};
+  remove_canonical_rule:{relPath:string; keptSource?:string};
+  dedupe_policy_file:{filePath:string; policyId:string};
+  unregister_dead_hub:{hubName:string};
+  exclude_hub_rule_in_subscription:{hubName:string; ruleRelInHub:string};
+  remove_redundant_hub_include:{hubName:string; includeEntry:string};
+  fix_hub_pack_in_include:{hubName:string; includeEntry:string; packName:string; availablePacks:string[]};
+  refactor_hub_inheritance:{childHubDir:string; parentHubDir:string; childHubName:string; parentHubName:string};
+  clean_hub_pack:{packFile:string; cleanRules:string[]};
+  remove_directories:{dirs:string[]};
+  remove_files_and_sync:{files:string[]};
+  refresh_project_tooling:{refreshEmbeddedSync:boolean; updateConfigVersion:boolean};
+  align_project_harnesses:{harnesses:string[]};
+}
+interface CommandTarget {
+  scope:'project'|'global'|'hub';
+  repoRoot?:string|null;
+  hubDir?:string|null;
+  hubName?:string|null;
+  touchFiles?:string[];
+}
+type Commands<T> = {[K in keyof T]:{kind:K; payload:T[K]}}[keyof T];
+export type ApplySpec = CommandTarget & (Commands<CommandPayloads> | {
+  kind:'migrate_config_v3'|'resync_scope'|'adopt_scope'|'repair_rules_gitignore'|'pull_hub_updates';
+  payload?:never;
+});
+export type ApplyPayload = CommandPayloads[keyof CommandPayloads];
 export interface SuggestedPolicy<T extends 'forbidden' | 'prompt'> {
   kind: 'command';
   pattern: string[];

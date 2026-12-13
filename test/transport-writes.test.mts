@@ -180,3 +180,52 @@ test('archive subprocess fallback uses isolated local fixtures and reports nonze
   assert.match(failed.error??'',/failed/);
   await assert.rejects(fetchHub(remote,{...environment,RULEBOOK_GIT_BIN:join(root,'missing')}),/ENOENT/);
 });
+
+test('bucket pages decode opaque cursors and reject incomplete listings before downloading objects',async t=>{
+  const {requests,send}=fake(t);
+  const page=(text:string)=>new Response('<ListBucketResult xmlns="example">'+text+'</ListBucketResult>');
+  const next='<NextContinuationToken>a&amp;b+/=</NextContinuationToken>';
+  const item='<Key>prefix/rules/a&amp;lt;b.md</Key>';
+  const remote='s3://example/prefix';
+  send(page(item+next),page(item+'<Key>outside/rules/skip.md</Key><Key>prefix/rules/two.md</Key>'),new Response('a'),new Response('b'));
+  const snap=await fetchHub(remote,anonymous);
+  assert.deepEqual(snap.rules.map(rule=>[rule.relPath,rule.body]),[['a&lt;b.md','a'],['two.md','b']]);
+  assert.equal(requests[1]?.url.searchParams.get('continuation-token'),'a&b+/=');
+  assert.equal(requests.length,4);
+  send(page(item+next),page(next));
+  await assert.rejects(fetchHub(remote),/Repeated bucket page token/);
+  send(page(item+'<IsTruncated>true</IsTruncated>'));
+  await assert.rejects(fetchHub(remote),/continuation token/);
+  send(new Response('unexpected'));
+  await assert.rejects(fetchHub(remote),/Invalid bucket listing/);
+  send(page(item+next),error());
+  await assert.rejects(fetchHub(remote),/Failed listing/);
+  assert.equal(requests.filter(r=>!r.url.searchParams.has('list-type')).length,2);
+});
+
+test('root bucket scans keep at most eight object downloads in flight',async t=>{
+  let active=0;
+  let peak=0;
+  const keys=Array.from({length:25},(_,i)=>'<Key>rules/'+i+'.md</Key>').join('');
+  t.mock.method(globalThis,'fetch',async (url:string):Promise<Response>=>{
+    if(url.includes('list-type'))return new Response('<ListBucketResult>'+keys+'</ListBucketResult>');
+    peak=Math.max(peak,++active);
+    await new Promise<void>(resolve=>setImmediate(resolve));
+    active--;
+    return new Response('text');
+  });
+  assert.equal((await fetchHub('s3://example',anonymous)).rules.length,25);
+  assert.equal(peak,8);
+});
+
+test('static manifest listings retain shared references and tolerate absent optional packs',async t=>{
+  const {requests,send}=fake(t);
+  send(Response.json({name:'demo',defaultPacks:['base'],requiredPacks:['more'],packs:['absent','other:remote']}),error(),
+    Response.json({extends:['more','other:base'],rules:['a.md'],policies:['demo.json']}),
+    Response.json({extends:['base'],rules:['rules/a.md']}),new Response('a'),Response.json({id:'demo',rules:[]}));
+  const result=await fetchHub('https://example.org/guide/',{...anonymous,RULEBOOK_HTTP_BEARER_TOKEN:'fixture'});
+  assert.equal(result.files['rules/a.md'],'a');
+  assert.equal(requests.length,6);
+  assert.equal(requests[0]?.url.pathname,'/guide/rulebook-hub.json');
+  assert.match(result.revision??'',/^[a-f0-9]{40}$/);
+});

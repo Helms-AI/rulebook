@@ -99,7 +99,7 @@
     {
       "path": "site/plugin.site.json",
       "owner": "shared",
-      "sha256": "04e43e6280f301997681ca04e35f8a81045d5469690fed736fea074ee14d769a"
+      "sha256": "4da8bfe36ebb5db12c46b4c82c7ed752f674793f2d1a567ebff3116b1c878251"
     },
     {
       "path": "docs/index.md",

@@ -2,29 +2,29 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildOptimizationQuestions } from '../lib/optimizers/interview.mjs';
 import type { OptimizationAction, SemanticReviewPacket } from '../lib/optimizers/types.mjs';
-import type { ApplyPayload } from '../lib/optimizers/contracts.d.mts';
+import type { ApplySpec } from '../lib/optimizers/contracts.d.mts';
 
-function action(code: string, payload?: ApplyPayload): OptimizationAction {
+function action(code: string, applySpec: ApplySpec|null=null): OptimizationAction {
   return {
     id: code, code, scope: 'global', domain: 'rules', severity: 'info', risk: 'medium', confidence: 'high',
     title: 'Sample', summary: 'Consider changes', targetPath: null, estimatedBytesSaved: 0,
-    estimatedTokensSaved: 0, autoFixable: Boolean(payload),
-    applySpec: payload ? { kind: code, scope: 'global', payload } : null,
+    estimatedTokensSaved: 0, autoFixable: Boolean(applySpec),
+    applySpec,
   };
 }
 
 test('interview routes only eligible findings and only attaches authorized choices to each question', () => {
   assert.deepEqual(buildOptimizationQuestions({}), []);
-  const pack = action('hub_pack_in_include', { hubName: 'public', packName: 'extended', availablePacks: ['base','engineering-standards'] });
+  const pack = action('hub_pack_in_include', {scope:'global',kind:'fix_hub_pack_in_include',payload:{includeEntry:'example', hubName: 'public', packName: 'extended', availablePacks: ['base','engineering-standards'] }});
   const questions = buildOptimizationQuestions({actions: [
     pack, {...pack, scope:'project'}, action('cross_scope_duplicate_sections'),
-    {...action('cross_scope_duplicate_rule', {relPath:'guide.md'}), targetPath:'abc/guide.md', estimatedTokensSaved: 27},
-    action('intra_scope_duplicate_sections', {
+    {...action('cross_scope_duplicate_rule', {scope:'global',kind:'remove_canonical_rule',payload:{relPath:'guide.md'}}), targetPath:'abc/guide.md', estimatedTokensSaved: 27},
+    action('intra_scope_duplicate_sections', {scope:'global',kind:'extract_shared_section',payload:{
       sharedRuleName: 'shared.md', heading: 'Common', sectionBodyHash: '123', sharedBlock: 'rule',
       mode: 'always', priority: 10, harnesses: ['codex'], sourceFiles: [],
-    }),
-    action('cross_hub_duplicate_rules', { childHubDir:'child', parentHubDir:'parent', childHubName:'team', parentHubName:'org' }),
-    action('harness_discovery_mismatch', {harnesses:['codex','claude']}),
+    }}),
+    action('cross_hub_duplicate_rules', {scope:'global',kind:'refactor_hub_inheritance',payload:{ childHubDir:'child', parentHubDir:'parent', childHubName:'team', parentHubName:'org' }}),
+    action('harness_discovery_mismatch', {scope:'global',kind:'align_project_harnesses',payload:{harnesses:['codex','claude']}}),
   ]});
   assert.deepEqual(questions.map(q => q.conflictCode), ['global_hub_pack_scope','cross_scope_duplicate_resolution',
     'intra_scope_shared_section','cross_hub_inheritance_choice','harness_alignment_choice']);
@@ -42,15 +42,15 @@ test('interview routes only eligible findings and only attaches authorized choic
 
 test('interview retains manual fallback choices without optional apply payloads', () => {
   const questions = buildOptimizationQuestions({ actions: [
-    action('hub_pack_in_include'), action('hub_pack_in_include', {hubName:'default',packName:'base',availablePacks:['base']}),
+    action('hub_pack_in_include'), action('hub_pack_in_include', {scope:'global',kind:'fix_hub_pack_in_include',payload:{includeEntry:'example',hubName:'default',packName:'base',availablePacks:['base']}}),
     action('cross_scope_duplicate_rule'), action('intra_scope_duplicate_sections'),
     action('cross_hub_duplicate_rules'), action('harness_discovery_mismatch'),
   ]});
   assert.equal(questions.length, 6);
-  const [mismatch] = buildOptimizationQuestions({actions:[action('harness_discovery_mismatch', {
+  const [mismatch] = buildOptimizationQuestions({actions:[action('harness_discovery_mismatch', {scope:'global',kind:'extract_shared_section',payload:{
     sharedRuleName:'shared.md', heading:'Title', sectionBodyHash:'123', sharedBlock:'sample',
     mode:'always', priority:10, harnesses:null, sourceFiles:[],
-  })]});
+  }})]});
   assert.match(mismatch?.question ?? '', /\[\]/);
   assert.equal(questions[0]?.options.length, 2);
   assert.match(questions[1]?.options[0]?.label ?? '', /Recommended/);

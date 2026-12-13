@@ -63,3 +63,53 @@ test('each interrupted child write rolls back before the next refactor preview',
     assert.deepEqual(snapshot(),original);
   }
 });
+
+import {configureHubInheritance,initHub} from '../lib/hub-inheritance.mjs';
+
+test('inheritance changes validate names and revise parent selections without duplicates',t=>{
+  const f=fixture(t);
+  const {childHubDir:child,parentHubDir:parent,env}=f;
+  const opts={env,commit:false};
+  const missing=join(child,'missing');
+  assert.equal(configureHubInheritance(missing,opts).ok,false);
+  for(const action of ['add','remove'] as const){
+    for(const parentName of [null,'child'])assert.equal(configureHubInheritance(child,{...opts,action,parentName}).ok,false);
+  }
+  const config={...opts,gitInit:false,register:false};
+  initHub(child,{...config,extendsHubs:['parent',{name:'second'}],requiredPacks:['base']});
+  const retained=initHub(child,config);
+  assert.equal(retained.manifest.extends.length,2);
+  const update=configureHubInheritance(child,{...opts,action:'upsert',parentName:'parent',parentPath:parent,
+    remote:'github:demo/test',ref:'next',packs:['base'],include:['same.md'],exclude:['other.md']});
+  assert.ok(update.ok);
+  assert.equal(update.manifest.extends.length,2);
+  assert.equal(update.manifest.extends[0]?.ref,'next');
+  const removed=configureHubInheritance(child,{...opts,action:'remove',parentName:'second'});
+  assert.ok(removed.ok);
+  assert.equal(removed.manifest.extends.length,1);
+  assert.equal(configureHubInheritance(child,{...opts,action:'remove',parentName:'second'}).ok,false);
+  for(const patch of [{childHubDir:missing},{parentHubDir:missing},{parentName:'child'}]){
+    assert.equal(refactorHubInheritance({...f,...patch}).ok,false);
+  }
+});
+
+test('refactor retains unreferenced and uncovered children, including pack dependencies',t=>{
+  const f=fixture(t);
+  const {childHubDir:child,parentHubDir:parent}=f;
+  for(const dir of [child,parent]){
+    for(const file of ['orphan','uncovered','pair'])writeFileSync(join(dir,'rules',file+'.md'),file);
+    writeFileSync(join(dir,'packs','loop.json'),JSON.stringify({extends:['loop'],rules:[]}));
+  }
+  writeFileSync(join(child,'rules/local.md'),'child only');
+  writeFileSync(join(child,'packs/extra.json'),JSON.stringify({extends:['base'],rules:['same.md','uncovered.md','pair.md']}));
+  for(const name of ['extra','other','alt'])writeFileSync(join(parent,'packs',name+'.json'),JSON.stringify({rules:['pair.md']}));
+  const preview=refactorHubInheritance({...f,dryRun:true});
+  assert.ok(preview.ok && preview.dryRun);
+  assert.deepEqual(preview.wouldRemoveIdenticalRules,['pair.md','same.md']);
+  assert.deepEqual(preview.packUpdates['extra']?.extends,['base','parent:extra']);
+  assert.deepEqual(preview.packUpdates['extra']?.rules,['uncovered.md']);
+  writeFileSync(join(child,'rules/pair.md'),'---\nmode: always\ninvalid key\n---\ninvalid');
+  assert.equal(refactorHubInheritance(f).ok,false);
+  assert.equal(readFileSync(join(child,'rules/orphan.md'),'utf8'),'orphan');
+  assert.ok(existsSync(join(child,'rules/same.md')));
+});

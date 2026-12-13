@@ -171,7 +171,7 @@ test('object storage prefixes filter unrelated keys and propagate failed downloa
   t.mock.method(globalThis,'fetch',async (input:string):Promise<Response>=>{
     const url=new URL(input);
     if(url.searchParams.has('list-type')){
-      return new Response('<Key>group/team/rules/test.md</Key><Key>group/team/ignore.txt</Key><Key>group/other.md</Key>');
+      return new Response('<ListBucketResult><Key>group/team/rules/test.md</Key><Key>group/team/ignore.txt</Key><Key>group/other.md</Key></ListBucketResult>');
     }
     assert.ok(url.pathname.endsWith('/team/rules/test.md'));
     return new Response('Sample',{status:fail?500:200});

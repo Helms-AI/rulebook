@@ -1965,9 +1965,14 @@ function readHubLockAt(file) {
   }
 }
 
-/** @param {HubLock|null} lock @param {Subscription|null} [fallbackSub] @returns {HubLock|null} */
-function upgradeHubLockV1ToV2(lock, fallbackSub = null) {
+/** @param {HubLock|null} lock @param {Subscription|null|undefined} legacy @param {Subscription[]} subscriptions @returns {HubLock|null} */
+function upgradeHubLockV1ToV2(lock, legacy, subscriptions) {
   if (!lock || typeof lock !== 'object' || lock.version === HUB_LOCK_VERSION) return null;
+  // A lock can outlive migration of the config from hub to hubs. Never guess
+  // from array order when multiple subscriptions could own the old files.
+  const fallbackSub = lock.hub
+    ? subscriptions.find(sub => sub.name === lock.hub)
+    : legacy ?? (subscriptions.length === 1 ? subscriptions[0] : null);
   const hubName = lock.hub || fallbackSub?.name || null;
   /** @type {Record<string,LockedFile>} */
   const nextFiles = {};
@@ -2094,7 +2099,7 @@ function migrateConfig({
     }
 
     const rawLock = migrationLock(lockFile);
-    const nextLock = upgradeHubLockV1ToV2(rawLock, legacyHub);
+    const nextLock = upgradeHubLockV1ToV2(rawLock, legacyHub, mergedHubs);
     if (nextLock) {
       changes.push({
         file: lockFile,
@@ -2187,7 +2192,7 @@ function migrateConfig({
   }
 
   const rawLock = migrationLock(lockFile);
-  const nextLock = upgradeHubLockV1ToV2(rawLock, legacyHub);
+  const nextLock = upgradeHubLockV1ToV2(rawLock, legacyHub, mergedHubs);
   if (nextLock) {
     changes.push({
       file: `${RULES_DIR_NAME}/${HUB_LOCK_FILE_NAME}`,
@@ -4275,7 +4280,7 @@ function planProjections(repoRoot, change = null, registry = defaultHarnessRegis
   const lock = readHubLockAt(hubLockPath(root));
   const hubOrder = Array.isArray(lock?.resolvedOrder) && lock.resolvedOrder.length > 0
     ? lock.resolvedOrder
-    : (config.hubs || []).map((h) => h.name).filter(name => name !== undefined).filter(Boolean);
+    : config.hubs.map((h) => h.name).filter(name => name !== undefined).filter(Boolean);
   const rules = loadCanonicalRules(root, change);
   const resolved = resolveValidRulesWithOverrides(rules, { hubOrder, lock, supported: registry.ids });
   const errors = [...configErrors, ...resolved.errors];
@@ -4341,7 +4346,7 @@ function planProjections(repoRoot, change = null, registry = defaultHarnessRegis
     root,
     enabled,
     policies: loadedPolicies.policies,
-    prevManagedSettings: prevManifest.managedSettingsEntries || {},
+    prevManagedSettings: prevManifest.managedSettingsEntries,
   });
   errors.push(...policyPlan.errors);
   for (const [dest, entry] of policyPlan.projections.entries()) {

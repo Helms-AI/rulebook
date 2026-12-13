@@ -124,3 +124,56 @@ test('explicit binding choices preserve the selected tier and local evaluation b
     assert.equal(first.error.code,'UNAVAILABLE');
   }
 });
+
+test('explicit pipeline ordering follows environment, workspace and user precedence once per provider',t=>{
+  const root=workspace(t);
+  const env:NodeJS.ProcessEnv={HARNESS_SPI_HOME:root};
+  const folder=join(spiContractDir(POLICY_GUARD_CONTRACT,env),'providers');
+  mkdirSync(folder,{recursive:true});
+  const config={env,workspaceRoot:root,includeLocalFallback:false};
+  assert.equal(explain(config).directive,'none');
+  for(const id of ['one','two','three']){
+    writeFileSync(join(folder,id+'.json'),JSON.stringify({id,contract:POLICY_GUARD_CONTRACT,transport:'hybrid',
+      features:['evaluate-command'],exec:{command:process.execPath,args:['-e','console.log(1)']}}),{mode:0o600});
+  }
+  writeFileSync(join(root,'bindings.json'),JSON.stringify({contracts:{[POLICY_GUARD_CONTRACT]:{order:['two','one','three']}}}));
+  assert.equal(explain(config).winningTier,'user-binding');
+  assert.equal(explain(config).directive,'two,one,three');
+  writeFileSync(join(root,'.harness-spi.json'),JSON.stringify({bindings:{[POLICY_GUARD_CONTRACT]:{order:['one','two','three']}}}));
+  assert.equal(explain(config).winningTier,'workspace');
+  assert.equal(explain(config).directive,'one,two,three');
+  env['HARNESS_SPI_BIND_POLICY_GUARD_V1']='three, missing, two,three';
+  assert.equal(explain(config).winningTier,'env');
+  assert.equal(explain(config).directive,'three,two,one');
+});
+
+test('guard execution reports process failures, invalid decisions and alternate reason fields',t=>{
+  const env={HARNESS_SPI_HOME:workspace(t)};
+  const folder=join(spiContractDir(POLICY_GUARD_CONTRACT,env),'providers');
+  mkdirSync(folder,{recursive:true});
+  function run(script:string,timeoutMs=5000){
+    const exec={command:process.execPath,args:['-e',script],timeoutMs};
+    writeFileSync(join(folder,'demo.json'),JSON.stringify({id:'demo',contract:POLICY_GUARD_CONTRACT,transport:'exec',exec}),{mode:0o600});
+    return evaluate({env,includeLocalFallback:false});
+  }
+  for(const [script,code] of [
+    ['process.exit(2)','INTERNAL'],['console.error("detail");process.exit(2)','INTERNAL'],
+    ['process.kill(process.pid,"SIGTERM")','TIMEOUT'],['process.kill(process.pid,"SIGKILL")','INTERNAL'],
+    ['console.log(JSON.stringify({ok:true,result:{}}))','SCHEMA_MISMATCH'],
+    ['console.log(JSON.stringify({ok:true,result:{decision:2}}))','SCHEMA_MISMATCH'],
+    ['setTimeout(()=>{},5000)','TIMEOUT'],
+  ] as const){
+    const first=run(script,script.startsWith('setTimeout')?100:5000).stages[0];
+    assert.ok(first&&!first.ok);
+    assert.equal(first.error.code,code,script);
+    if(script.includes('detail'))assert.match(first.error.message,/detail/);
+  }
+  const result=run('console.log(JSON.stringify({ok:true,result:{decision:"deny",justification:"detail",ruleId:"check"}}))');
+  assert.equal(result.verdict.ruleId,'check');
+  assert.equal(result.verdict.reason,'detail');
+  const bare=run('console.log(JSON.stringify({ok:true,result:{decision:"deny"}}))');
+  assert.match(bare.verdict.reason??'',/Denied by demo/);
+  const broken=evaluate({providers:{invoke(){throw 'offline';}}});
+  assert.match(broken.verdict.reason??'',/offline/);
+  assert.equal(evaluate({providers:{features:['evaluate-command'],invoke(){return {decision:'deny',reason:'fixed'};}}}).verdict.reason,'fixed');
+});
