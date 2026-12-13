@@ -17,7 +17,7 @@ export interface Projection {
   readonly content: string;
   readonly sourcePath: string;
   readonly harness: string;
-  readonly mode: Mode;
+  readonly mode: Mode | 'policy';
   readonly isRootManaged?: boolean;
 }
 export type Banner = (source: string) => string;

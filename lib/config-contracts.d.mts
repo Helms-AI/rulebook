@@ -46,6 +46,7 @@ export interface ProjectConfig extends Versioned, CommonOptions {
 }
 export interface GlobalOptions extends CommonOptions {
   installed:boolean;
+  initializedAt?:string;
   harnesses:'auto'|string[];
   rootFileMode:string;
 }

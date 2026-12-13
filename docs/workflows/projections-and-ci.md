@@ -6,13 +6,15 @@ status: stable
 tags: [architecture, projections, budgets, audit, ci, pre-commit]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T21:00:00Z"
-stale_after: "2027-06-11T21:00:00Z"
+  at: "2026-12-13T22:50:00Z"
+stale_after: "2027-06-11T22:50:00Z"
 ---
 
 # Projections, Budgets & CI
 
 Rulebook compiles `.rules/` into native files for every enabled harness without double-loading, tracks owned files in `.rules/.manifest.json`, and enforces each provider's hard limits during `sync` and `audit`.
+
+Project and global compilers share a typed rule preparation step. Both normalize paths, retain existing lifecycle fields, validate frontmatter and serialize the same input identically. The compiler resolves overrides before passing validated rules to adapters. Budget totals group rules by origin using a map so hub names such as `constructor` remain independent.
 
 ## Applying a change
 

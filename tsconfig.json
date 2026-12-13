@@ -27,10 +27,13 @@
   "include": [
     "lib/**/*.mts",
     "lib/adapters.mjs",
+    "lib/analysis.mjs",
+    "lib/compiler.mjs",
     "lib/config.mjs",
     "lib/config-decode.mjs",
     "lib/docs.mjs",
     "lib/frontmatter.mjs",
+    "lib/global.mjs",
     "lib/globs.mjs",
     "lib/governance.mjs",
     "lib/harness-registry.mjs",

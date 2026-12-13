@@ -5,8 +5,9 @@
     "outDir": "lib/compiled",
     "rewriteRelativeImportExtensions": true,
     "noEmit": false,
+    "declaration": true,
     "noEmitOnError": true
   },
-  "include": ["lib/**/*.mts"],
+  "include": ["lib/simulation.mts"],
   "exclude": ["lib/compiled"]
 }

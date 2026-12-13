@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Unified [project and global rule preparation](workflows/projections-and-ci.md), typed both compilers and corrected budget accounting for hub names inherited from JavaScript objects.
 - Typed [executable policy documents](reference/canonical-schema.md#executable-policy-documents), protected existing Claude permissions and corrected file decision precedence.
 - Batched [machine registry](workflows/optimization-and-hygiene.md) writes during directory scans and corrected stale workspace subscriptions.
 - Added typed configuration validation and recoverable [project and global configuration migration](workflows/global-and-migration.md), with interruption tests after each file replacement.

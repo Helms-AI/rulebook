@@ -24,8 +24,11 @@
     "dev:claude": "node tools/dev.mjs claude",
     "dev:codex": "node tools/dev.mjs codex",
     "dev:antigravity": "node tools/dev.mjs antigravity",
+    "pretypecheck": "npm run build:runtime",
     "typecheck": "tsc -p tsconfig.json",
+    "pretest:typed": "npm run build:runtime",
     "test:typed": "node --experimental-strip-types --test test/*.test.mts",
+    "precoverage": "npm run build:runtime",
     "coverage": "c8 node --experimental-strip-types --test --test-concurrency=4 test/*.test.mjs test/*.test.mts && node --experimental-strip-types tools/check-coverage.mts",
     "build:runtime": "tsc -p tsconfig.runtime.json",
     "test:mutation": "node --experimental-strip-types tools/mutation.mts"

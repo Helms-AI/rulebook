@@ -92,12 +92,8 @@ test('a trusted adapter can add project and global plans without reconfiguring d
     project:(context,rule)=>context.warnings.push('project '+rule.body),
     global:context=>context.warnings.push('global '+context.validRules.length)};
   const registry=createHarnessRegistry([...builtInAdapters,adapter]);
-  const plannerPath=resolve('lib/compiler.mjs');
-  const globalPath=resolve('lib/global.mjs');
-  interface PlanResult { readonly warnings: readonly string[]; readonly errors: readonly string[] }
-  interface Planner<T> { (root:T,change:null,bindings?:typeof registry):PlanResult }
-  const {planProjections}: {planProjections:Planner<string>} = await import(plannerPath);
-  const {planGlobalProjections}: {planGlobalProjections:Planner<NodeJS.ProcessEnv>} = await import(globalPath);
+  const {planProjections} = await import('../lib/compiler.mjs');
+  const {planGlobalProjections} = await import('../lib/global.mjs');
   const local=planProjections(home,null,registry);
   const shared=planGlobalProjections(env,null,registry);
   assert.deepEqual(local.errors,[]);
