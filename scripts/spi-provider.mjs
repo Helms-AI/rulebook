@@ -3,12 +3,14 @@
 import fs from 'node:fs';
 import { PROVIDER_ID, SPI_WIRE_VERSION, dispatchSpiRequest } from '../lib/spi-provider.mjs';
 
+/** @param {import('../lib/spi-provider-contracts.mjs').Response} payload @returns {void} */
 function writeResp(payload) {
   process.stdout.write(`${JSON.stringify(payload)}\n`);
 }
 
 function main() {
   const raw = fs.readFileSync(0, 'utf8').trim();
+  /** @type {unknown} */
   let req;
   try {
     req = JSON.parse(raw || '{}');

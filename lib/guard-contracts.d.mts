@@ -112,3 +112,17 @@ export interface GuardExplanation {
   stages: StageInfo[];
   candidates: Candidate[];
 }
+
+export interface WireParams extends PolicyParams {path?:string}
+export interface WireRequest {
+  id?:string;
+  op?:string;
+  params?:object;
+  context?:{workspace?:string|null};
+}
+export interface WireVerdict extends GuardResult {
+  provider:'rulebook-execpolicy';
+  failClosed:true;
+}
+export type WireReply={id:string}&import('./spi-contracts.mjs').SpiOutcome<WireVerdict|import('./spi-contracts.mjs').Pong>;
+export interface Operation {kind:'command'|'url'|'path';value:string;reason:string;ruleId:string}

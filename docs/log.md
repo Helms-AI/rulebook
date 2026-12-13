@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Typed the [SPI providers](getting-started/overview.md), reused context projection plans and added a policy guard mutation and coverage gate.
+
 - Verified [promotions](workflows/hub-and-packs.md#promotion-and-personal-exports) before removing local sources and typed hub writes.
 
 - Added [recoverable inheritance refactoring](workflows/hub-and-packs.md#inheritance-recovery), typed rule explanations and status reports. Added a configuration decoder mutation gate.
