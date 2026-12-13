@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { simulateRules, inspectImpact } from '../lib/analysis.mjs';
 import {
   applySync,
   initRepo,
@@ -164,6 +165,8 @@ function usage() {
       '  rulebook sync [--global | --repo <dir>] [--check] [--force]',
       '  rulebook check [--global | --repo <dir>]',
       '  rulebook audit [--global | --repo <dir>]',
+      '  rulebook simulate --harness <id> [--repo <dir> | --global] [--file <path>...] [--task <text>] [--rule <slug>]',
+      '  rulebook impact --hub <name> [--rule <slug-or-path>] [--repo <dir>]',
       '  rulebook optimize [rules|storage|hubs|policies|apply] [--global] [--repo <path-or-name>...] [--directory <dir>...] [--hub <name>...] [--staged] [--check] [--safe-only] [--action <id>...] [--dry-run]',
       '  rulebook list [--global | --repo <dir>]',
       '  rulebook read <name> [--global | --repo <dir>]',
@@ -626,6 +629,21 @@ async function main() {
   const { positionals, flags } = parseFlags(rest);
   const isGlobal = Boolean(flags.global);
   const repoRoot = flags.repo ? resolveRepoRoot(flags.repo) : resolveRepoRoot(process.cwd());
+
+  if (cmd === 'simulate') {
+    if (flags.harness?.length !== 1 || typeof flags.harness[0] !== 'string') throw new Error('Specify exactly one --harness');
+    const result = await simulateRules(isGlobal ? null : repoRoot, {
+      harness: flags.harness[0], files: flags.file ?? [], task: flags.task ?? '', requested: flags.rule ? [flags.rule] : [],
+    });
+    printJson(result, result.ok);
+    return;
+  }
+  if (cmd === 'impact') {
+    if (typeof flags.hub !== 'string') throw new Error('Specify --hub <name>');
+    const result = await inspectImpact(repoRoot, { hub: flags.hub, rule: flags.rule });
+    printJson(result, result.ok);
+    return;
+  }
 
   if (cmd === 'status') {
     printJson(getRulebookStatus(repoRoot), true);

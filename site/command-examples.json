@@ -517,6 +517,26 @@
     "mcp": "{\"name\":\"rules_audit\",\"arguments\":{\"scope\":\"project\",\"repo_path\":\".\"}}"
   },
   "node scripts/rulebook.mjs audit": "Audit this project's rules across harnesses and flag budget, formatting and compatibility issues.",
+  "rules_simulate": {
+    "harnessPrompt": "Show which rules apply to site/src/App.tsx for Codex and which are topic candidates for dashboard work.",
+    "command": "node scripts/rulebook.mjs simulate --harness codex --file site/src/App.tsx --task dashboard",
+    "mcp": "{\"name\":\"rules_simulate\",\"arguments\":{\"harness\":\"codex\",\"files\":[\"site/src/App.tsx\"],\"task\":\"dashboard\"}}"
+  },
+  "simulate --harness <id> [--file <path>...] [--task <text>] [--rule <slug>] [--global]": {
+    "harnessPrompt": "Show which rules apply to site/src/App.tsx for Codex and which are topic candidates for dashboard work.",
+    "command": "node scripts/rulebook.mjs simulate --harness codex --file site/src/App.tsx --task dashboard",
+    "mcp": "{\"name\":\"rules_simulate\",\"arguments\":{\"harness\":\"codex\",\"files\":[\"site/src/App.tsx\"],\"task\":\"dashboard\"}}"
+  },
+  "rules_impact": {
+    "harnessPrompt": "Show local consumers of global/core in rulebook-global-hub and any overrides without fetching changes.",
+    "command": "node scripts/rulebook.mjs impact --hub rulebook-global-hub --rule global/core",
+    "mcp": "{\"name\":\"rules_impact\",\"arguments\":{\"hub\":\"rulebook-global-hub\",\"rule\":\"global/core\"}}"
+  },
+  "impact --hub <name> [--rule <slug-or-path>] [--repo <dir>]": {
+    "harnessPrompt": "Show local consumers of global/core in rulebook-global-hub and any overrides without fetching changes.",
+    "command": "node scripts/rulebook.mjs impact --hub rulebook-global-hub --rule global/core",
+    "mcp": "{\"name\":\"rules_impact\",\"arguments\":{\"hub\":\"rulebook-global-hub\",\"rule\":\"global/core\"}}"
+  },
   "rules_explain": {
     "harnessPrompt": "Explain how hub/rulebook-global-hub/global/core.md reaches this project, which hub provides it and whether local overrides affect it.",
     "command": "node scripts/rulebook.mjs explain --rule hub/rulebook-global-hub/global/core.md --repo .",

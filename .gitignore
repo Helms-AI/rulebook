@@ -7,3 +7,4 @@ site/dist/
 site/.wrangler/
 site/.wrangler-ci.json
 site/.hallmark/
+lib/compiled/

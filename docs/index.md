@@ -14,4 +14,4 @@ okf_version: "0.2"
 
 ## Reference
 
-- [Reference](reference/index.md) — Canonical frontmatter and config v3 schemas, CLI subcommands, 35 stdio MCP tools, and 16 bundled provider reference resources
+- [Reference](reference/index.md) — Canonical frontmatter and config v3 schemas, CLI subcommands, 37 stdio MCP tools, and 16 bundled provider reference resources

@@ -45,6 +45,7 @@ jobs:
         run: node site/scripts/validate-deploy-config.mjs --site-dir site
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
+      - run: npm run build:runtime
       - run: npm run coverage
       - run: npm install -g @anthropic-ai/claude-code@2.1.339
       - name: Strict-validate the repository root
@@ -62,6 +63,8 @@ jobs:
               for (const rel of v.output || []) {
                 if (fs.existsSync(rel)) fs.cpSync(rel, path.join(stage, rel), { recursive: true });
               }
+              const simulation = execFileSync(process.execPath, ["--no-experimental-strip-types", path.join(stage, "scripts/rulebook.mjs"), "simulate", "--harness", "codex"], { encoding: "utf8" });
+              if (!JSON.parse(simulation).ok) throw new Error("Vendored simulation failed");
               execFileSync("claude", ["plugin", "validate", "--strict", stage], { stdio: "inherit" });
             } finally {
               fs.rmSync(stage, { recursive: true, force: true });

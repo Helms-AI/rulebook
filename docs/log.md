@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Added read-only [rule simulation and hub impact reports](reference/cli-and-mcp.md#previewing-rule-changes) through CLI and MCP, with a [typed runtime build](workflows/local-development.md#typed-regression-tests) for vendoring.
 - Added [typed SPI dispatch](getting-started/overview.md#harness-spi-dispatch), isolated handler registration, and incremental UTF-8 accounting for context budgets.
 - Added [typed CLI regressions](workflows/local-development.md#typed-regression-tests), corrected [shared targeting and managed sections](reference/canonical-schema.md#shared-project-instructions), and documented [standalone sync](reference/cli-and-mcp.md). Audits now count the largest applicable Codex instruction chain. Dashboard sync and optimization report verification failures.
 

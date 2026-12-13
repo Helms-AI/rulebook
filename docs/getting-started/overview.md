@@ -6,8 +6,8 @@ status: stable
 tags: [overview, rulebook, claude, codex, antigravity, architecture]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T16:00:00Z"
-stale_after: "2027-06-11T16:00:00Z"
+  at: "2026-12-13T19:00:00Z"
+stale_after: "2027-06-11T19:00:00Z"
 ---
 
 # Rulebook Overview
@@ -23,7 +23,7 @@ Context collection estimates one token per four UTF-8 bytes, including Markdown 
 ## What Rulebook Ships
 
 - **8 workflow skills** under `skills/`: `rulebook-init`, `rulebook-manage`, `rulebook-sync`, `rulebook-audit`, `rulebook-migrate`, `rulebook-hub`, `rulebook-dashboard`, and `rulebook-optimize`.
-- **35 stdio JSON-RPC 2.0 MCP tools** (`node scripts/rulebook.mjs mcp`) across bundled provider docs (`docs_*`), project/global rule management, idempotent `rules_bootstrap`/`rules_adopt`/`rules_absorb`/`rules_restore`, canonical executable `policy_manage`, provenance & config migration (`rules_*`), and composable multi-hub repositories with inheritance and policy locks (`hub_*`).
+- **37 stdio JSON-RPC 2.0 MCP tools** (`node scripts/rulebook.mjs mcp`) across bundled provider docs (`docs_*`), project/global rule management, idempotent `rules_bootstrap`/`rules_adopt`/`rules_absorb`/`rules_restore`, canonical executable `policy_manage`, provenance & config migration (`rules_*`), and composable multi-hub repositories with inheritance and policy locks (`hub_*`).
 - **6-harness pluggable adapters:** Claude Code, OpenAI Codex, Google Antigravity, Cursor (`.cursor/rules/*.mdc`), GitHub Copilot (`.github/copilot-instructions.md` + `.github/instructions/*.instructions.md`), and Windsurf (`.windsurf/rules/*.md` + `global_rules.md`), all bundled offline in `.rules/sync.mjs`.
 - **Canonical Policies & Harness SPI v0.2:** `.rules/policies/*.json` and `~/.config/rulebook/policies/*.json` compile to Codex Starlark `.codex/rules/rulebook-*.rules`, non-destructive Claude `settings.json` managed permissions, deterministic `PreToolUse` hooks (`hooks/hooks.json` & `hooks.json`), and a fail-closed `policy-guard@1` SPI pipeline (`scripts/spi-policy-guard.mjs`). Active harnesses are discovered via `harness-discovery@1` with a built-in zero-dependency fallback, and Rulebook exposes `rulebook-engine@0.1` and `context-provider@1` via `scripts/spi-provider.mjs`.
 - **17 bundled MCP resources** (`rulebook://docs/index` the dashboard at `ui://rulebook/dashboard.html`, and 15 per-provider reference documents under `references/{claude,codex,antigravity}/`).

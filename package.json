@@ -26,7 +26,8 @@
     "dev:antigravity": "node tools/dev.mjs antigravity",
     "typecheck": "tsc -p tsconfig.json",
     "test:typed": "node --experimental-strip-types --test test/*.test.mts",
-    "coverage": "node --experimental-strip-types --test --experimental-test-coverage --test-coverage-include=\"lib/**/*.mjs\" --test-coverage-include=\"scripts/*.mjs\" --test-coverage-include=\"lib/**/*.mts\" --test-coverage-include=\"scripts/*.mts\" test/*.test.mjs test/*.test.mts"
+    "coverage": "node --experimental-strip-types --test --experimental-test-coverage --test-coverage-include=\"lib/**/*.mjs\" --test-coverage-include=\"scripts/*.mjs\" --test-coverage-include=\"lib/**/*.mts\" --test-coverage-include=\"scripts/*.mts\" test/*.test.mjs test/*.test.mts",
+    "build:runtime": "tsc -p tsconfig.runtime.json"
   },
   "license": "MIT",
   "devDependencies": {

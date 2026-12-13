@@ -122,18 +122,27 @@ test('MCP stdio server serves initialize, resources, docs_* tools, and full rule
         method: 'tools/call',
         params: { name: 'optimize', arguments: { repo_path: repo } },
       },
+      { jsonrpc: '2.0', id: 14, method: 'tools/call', params: { name: 'rules_simulate', arguments: { repo_path: repo, harness: 'codex' } } },
+      { jsonrpc: '2.0', id: 15, method: 'tools/call', params: { name: 'rules_impact', arguments: { repo_path: repo, hub: 'unknown' } } },
     ];
 
     const { code, responses, stderr } = await runMcpSession(process.execPath, [CLI, 'mcp'], env, repo, requests);
     assert.equal(code, 0, stderr);
     const byId = new Map(responses.map((r) => [r.id, r]));
 
+    assert.equal(JSON.parse(byId.get(14).result.content[0].text).harness, 'codex');
+    assert.deepEqual(JSON.parse(byId.get(15).result.content[0].text).workspaces, []);
     assert.equal(byId.get(1).result.serverInfo.name, 'rulebook');
     assert.equal(byId.get(2).result.resources.length, 17);
     assert.match(byId.get(3).result.contents[0].text, /trigger: glob/);
-    assert.equal(byId.get(4).result.tools.length, 35);
+    assert.equal(byId.get(4).result.tools.length, 37);
     const toolNames = new Set(byId.get(4).result.tools.map((t) => t.name));
+    const reference = fs.readFileSync(path.join(PLUGIN_ROOT, 'docs/reference/cli-and-mcp.md'), 'utf8');
+    const documented = [...reference.matchAll(/^\| `([a-z_]+)`/gm)].map(match => match[1]);
+    assert.deepEqual(documented.sort(), [...toolNames].sort(), 'MCP reference must match the live registry');
     for (const expected of [
+      'rules_simulate',
+      'rules_impact',
       'rulebook_open_dashboard',
       'rulebook_dashboard_watch',
       'rules_bootstrap',

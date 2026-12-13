@@ -81,7 +81,7 @@
     {
       "kind": "mcp",
       "name": "rulebook",
-      "summary": "Zero-dependency stdio MCP server exposing 35 tools (rulebook_open_dashboard, rulebook_dashboard_watch, docs_*, rules_*, hub_*, optimize*, policy_manage, rules_bootstrap/adopt/absorb/restore) with built-in zero-drop hot-reload supervision, SEP-1865 Network Dashboard UI with live SSE & fs.watch updates, and 16 bundled provider reference resources."
+      "summary": "Zero-dependency stdio MCP server exposing 37 tools (rules_simulate, rules_impact, rulebook_open_dashboard, rulebook_dashboard_watch, docs_*, rules_*, hub_*, optimize*, policy_manage, rules_bootstrap/adopt/absorb/restore) with built-in zero-drop hot-reload supervision, SEP-1865 Network Dashboard UI with live SSE & fs.watch updates, and 16 bundled provider reference resources."
     }
   ],
   "quickstart": [

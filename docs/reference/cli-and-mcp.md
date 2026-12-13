@@ -1,20 +1,20 @@
 ---
 type: Reference
 title: CLI & MCP Reference
-description: Complete catalog of Rulebook's 35 zero-dependency stdio MCP tools, 17 MCP resources (including the SEP-1865 Network Dashboard UI), CLI commands, and environment variables.
+description: Complete catalog of Rulebook's 37 zero-dependency stdio MCP tools, 17 MCP resources (including the SEP-1865 Network Dashboard UI), CLI commands, and environment variables.
 status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T15:00:00Z"
-stale_after: "2027-06-11T15:00:00Z"
+  at: "2026-12-13T19:00:00Z"
+stale_after: "2027-06-11T19:00:00Z"
 ---
 
 # CLI & MCP Reference
 
 Rulebook exposes both a **CLI** (`node scripts/rulebook.mjs <command>`) and a zero-dependency **stdio JSON-RPC 2.0 MCP server** (`node scripts/rulebook.mjs mcp [--no-hot-reload]`, supporting MCP protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`, with a 2 MiB max frame size and built-in zero-drop hot-reload supervision via `lib/hot-reload.mjs`).
 
-All `rules_*` and `hub_subscribe` / `hub_sync` tools accept `scope: "project" | "global"` (default `"project"`) and optional `repo_path` (CLI equivalents: `--global` or `--repo <dir>`).
+Most `rules_*` and `hub_subscribe` / `hub_sync` tools accept `scope: "project" | "global"` (default `"project"`) and optional `repo_path` (CLI equivalents: `--global` or `--repo <dir>`).
 
 ## Provider Reference Tools (4)
 
@@ -35,7 +35,7 @@ Served via `resources/list` and `resources/read`:
 - **OpenAI Codex (5):** `rulebook://docs/codex/{agents-md,modular-and-skills,execpolicy-rules,budgets-and-limits,plugins}`
 - **Google Antigravity (5):** `rulebook://docs/antigravity/{rules-discovery,modular-rules,manifests-and-includes,budgets-and-limits,plugins}`
 
-## Rule, Provenance, Bootstrap, Policy & Migration Tools (16)
+## Rule, Provenance, Bootstrap, Policy & Migration Tools (18)
 
 | MCP Tool | CLI Command | Key Arguments & Behavior |
 | :--- | :--- | :--- |
@@ -52,9 +52,17 @@ Served via `resources/list` and `resources/read`:
 | `rules_remove` | `remove <name> [--global \| --repo <dir>] [--no-sync]` | Delete a canonical rule and prune its generated harness projections |
 | `rules_sync` | `sync [--global \| --repo <dir>] [--check] [--force]` (alias: `check`) | Compile projections from canonical rules or verify zero drift (`check: true`), enforcing hub layer order and strict `locked: true` policy locks |
 | `rules_audit` | `audit [--global \| --repo <dir>]` | Run deterministic cross-harness validation (budgets + `budgetByOrigin`, frontmatter, globs/braces, drift, v3 config migration, policy lock violations, hub DAG cycles/ref conflicts/freshness/absolute-path leaks, `CLAUDE.local.md`, `.codex/rules/*.md`, unmanaged `.agents/rules/`, symlinks) |
+| `rules_simulate` | `simulate --harness <id> [--file <path>...] [--task <text>] [--rule <slug>] [--global]` | Estimate rule applicability. Pass MCP arrays `files` and `requested` and optional string `task`. |
+| `rules_impact` | `impact --hub <name> [--rule <slug-or-path>] [--repo <dir>]` | Find consumers of a hub rule from local snapshots. MCP arguments are `hub`, optional `rule` and `repo_path`. |
 | `rules_explain` | `explain [--global \| --repo <dir>] [--rule <filter>]` | Inspect effective rules, resolved multi-hub inheritance DAG & topological layer order, override provenance chain, policy lock violations, and per-origin `budgetByOrigin` breakdown |
 | `rules_migrate_config` | `config migrate [--global \| --repo <dir>] [--apply]` | Preview (`dry_run: true`, default) or migrate legacy v1/v2 `config.json` (singular `hub` -> `hubs[]`), `.rules/local.json` (`hubLocalPath` -> `hubLocalPaths`), and `hub-lock.json` (v1 -> v2) to v3 |
 | `rules_migrate` | `migrate [--repo <dir>] [--apply] [--remove-legacy] [--harnesses ...]` | Preview (`dry_run: true`, default) or import `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `GEMINI.md`, `.claude/rules/`, `.agents/rules/`, and `.cursor/rules/*.mdc` into `.rules/` while preserving `CLAUDE.local.md` and `.codex/rules/*.rules` |
+
+## Previewing rule changes
+
+Run `node scripts/rulebook.mjs simulate --harness codex --file site/src/App.tsx --task "Update the dashboard"` from a checkout. Paths are relative to the repository. The simulator reads the current compilation plan. It reports unsupported destinations, explicit requests, overrides and matches against canonical paths. On-demand rules with a shared keyword are candidates. A harness may make a different selection. The estimate counts matched body bytes only, excluding indexes, headers, candidates and any other scope. Use `audit` for projection budgets.
+
+Run `node scripts/rulebook.mjs impact --hub rulebook-global-hub --rule global/security-no-secrets` to inspect local copies. The report covers the current or specified repository, registered projects and installed global scope. It shows replacements and destinations for each matching copy. Unreadable workspaces produce errors. A missing rule in local snapshots does not establish that there are no remote subscribers. Neither command fetches updates or writes projections.
 
 ## Centralized Hub Tools (7)
 

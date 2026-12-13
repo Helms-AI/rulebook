@@ -137,3 +137,16 @@ test('ambiguous managed markers stop synchronization without edits', t => {
   assert.match(reject('sync'), /Ambiguous Rulebook/);
   assert.equal(readFileSync(file, 'utf8'), original);
 });
+
+test('read-only simulation and impact use local snapshots without syncing', t => {
+  const { root, run, reject } = project(t);
+  run('init');
+  const manifest = join(root, '.rules/.manifest.json');
+  const timestamp = statSync(manifest).mtimeMs;
+  assert.match(run('simulate', '--harness', 'codex', '--file', 'source.ts'), /"relevance": "included"/);
+  assert.match(run('impact', '--hub', 'unsubscribed'), /"workspaces": \[\]/);
+  assert.match(reject('impact'), /Specify --hub/);
+  assert.match(reject('simulate'), /exactly one/);
+  assert.match(reject('simulate', '--harness', 'invalid'), /not enabled/);
+  assert.equal(statSync(manifest).mtimeMs, timestamp);
+});
