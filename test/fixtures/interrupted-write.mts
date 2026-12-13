@@ -1,5 +1,5 @@
 import { commitDurably, journalLocation } from '../../lib/journal.mjs';
-import type { FileBody } from '../../lib/transaction-contracts.mts';
+import type { FileBody } from '../../lib/transaction-contracts.d.mts';
 import { join } from 'node:path';
 
 const [directory, count] = process.argv.slice(2);

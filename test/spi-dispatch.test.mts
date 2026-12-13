@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSpiDispatcher } from '../lib/spi-dispatch.mjs';
-import type { ProviderBinding, SpiHandler } from '../lib/spi-contracts.mts';
+import type { ProviderBinding, SpiHandler } from '../lib/spi-contracts.d.mts';
 
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { SpiParameters } from '../lib/spi-contracts.mts';
+import type { SpiParameters } from '../lib/spi-contracts.d.mts';
 
 interface Reply { readonly source: string }
 const contract = 'rulebook-engine@0.1';

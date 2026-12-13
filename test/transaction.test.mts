@@ -4,7 +4,7 @@ import { chmodSync, existsSync, readFileSync, mkdtempSync, readdirSync, rmSync, 
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { applyReplacements, commitFiles } from '../lib/transaction.mjs';
-import type { Replacement, StoragePort } from '../lib/transaction-contracts.mts';
+import type { Replacement, StoragePort } from '../lib/transaction-contracts.d.mts';
 
 const changes: Replacement<number, string>[] = [0, 1, 2, 3].map(key => ({ key, before: 'original', after: 'new' }));
 test('every injected failure rolls back earlier replacements in reverse order', () => {

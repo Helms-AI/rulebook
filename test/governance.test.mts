@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateLifecycle, checkRelationships, LIFECYCLE_FIELDS } from '../lib/governance.mjs';
-import type { DependencyRule, Lifecycle } from '../lib/governance-contracts.mts';
+import type { DependencyRule, Lifecycle } from '../lib/governance-contracts.d.mts';
 
 function rule(slug: string, frontmatter: Lifecycle = {}): DependencyRule {
   return { slug, frontmatter, sourcePath: slug + '.md' };

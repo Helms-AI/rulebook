@@ -1,4 +1,4 @@
-import type { FileChange, FileBody } from './transaction-contracts.mts';
+import type { FileChange, FileBody } from './transaction-contracts.d.mts';
 
 export interface RecoveryEntry {
   readonly key: string;

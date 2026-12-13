@@ -6,8 +6,8 @@ status: stable
 tags: [overview, rulebook, claude, codex, antigravity, architecture]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T20:55:00Z"
-stale_after: "2027-06-11T20:55:00Z"
+  at: "2026-12-13T22:15:00Z"
+stale_after: "2027-06-11T22:15:00Z"
 ---
 
 # Rulebook Overview
@@ -23,6 +23,8 @@ For a custom in-process planner, import `createHarnessRegistry` from `lib/harnes
 ## Harness SPI dispatch
 
 The engine and context provider share a dispatcher for SPI 0.2. The [CLI and MCP reference](../reference/cli-and-mcp.md) describes the other public interfaces. Each dispatcher takes a snapshot of its operation bindings. Replacing a handler requires a new dispatcher. Duplicate contract registrations fail at startup. Requests retain their correlation ID, and invalid argument types return `INVALID_PARAMS` before a handler runs.
+
+The `lib/spi-port.mjs` facade keeps the existing imports available. Discovery and registration use separate modules. The shared provider directory validates binding lists, transport settings and versions. Discovery considers injected providers, environment overrides, workspace preferences, user bindings and automatic priority in that order. Equal priorities favor the highest compatible contract version, then provider ID. Hybrid discovery tries the next configured transport after a malformed response.
 
 Context collection estimates one token per four UTF-8 bytes, including Markdown separators. It counts each new line incrementally and truncates a header on a character boundary if the budget is very small.
 

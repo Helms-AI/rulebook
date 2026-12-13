@@ -24,5 +24,30 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["lib/**/*.mts", "lib/docs.mjs", "lib/optimizers/types.mjs", "lib/optimizers/interview.mjs", "lib/hot-reload.mjs", "lib/spi-dispatch.mjs", "lib/governance.mjs", "lib/globs.mjs", "lib/adapters.mjs", "lib/harness-registry.mjs", "lib/frontmatter.mjs", "lib/transaction.mjs", "lib/journal.mjs", "lib/transports/types.mjs", "lib/transports/archive.mjs", "test/**/*.mts", "scripts/**/*.mts", "tools/**/*.mts"]
+  "include": [
+    "lib/**/*.mts",
+    "lib/adapters.mjs",
+    "lib/docs.mjs",
+    "lib/frontmatter.mjs",
+    "lib/globs.mjs",
+    "lib/governance.mjs",
+    "lib/harness-registry.mjs",
+    "lib/hot-reload.mjs",
+    "lib/journal.mjs",
+    "lib/optimizers/interview.mjs",
+    "lib/optimizers/types.mjs",
+    "lib/spi-decode.mjs",
+    "lib/spi-directory.mjs",
+    "lib/spi-discovery.mjs",
+    "lib/spi-dispatch.mjs",
+    "lib/spi-port.mjs",
+    "lib/spi-registration.mjs",
+    "lib/spi-version.mjs",
+    "lib/transaction.mjs",
+    "lib/transports/archive.mjs",
+    "lib/transports/types.mjs",
+    "scripts/**/*.mts",
+    "test/**/*.mts",
+    "tools/**/*.mts"
+  ]
 }

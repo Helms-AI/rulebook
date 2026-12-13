@@ -9,7 +9,7 @@ import path from 'node:path';
 // @ts-check
 
 
-/** @import {Replacement, StoragePort, FileStorage, FileBody, FileChange, FileBatch} from './transaction-contracts.mts' */
+/** @import {Replacement, StoragePort, FileStorage, FileBody, FileChange, FileBatch} from './transaction-contracts.mjs' */
 
 /**
  * Each replace must be atomic for one key. Never overwrite a concurrent edit during recovery.
@@ -121,7 +121,7 @@ function commitFiles(desired, originals) {
 
 
 /** @import {Journal, JournalLocation, RecoveryEntry, WriteObserver} from './journal-contracts.mjs' */
-/** @import {FileBody, FileChange} from './transaction-contracts.mts' */
+/** @import {FileBody, FileChange} from './transaction-contracts.mjs' */
 
 /** @param {FileBody} body @returns {string} */
 function fileDigest(body) {
@@ -279,7 +279,7 @@ function commitDurably(location, desired, originals, onWrite) {
 
 // @ts-check
 /** @import {Candidate} from './frontmatter-contracts.mjs' */
-/** @import {Lifecycle, DependencyRule, RuleChecks} from './governance-contracts.mts' */
+/** @import {Lifecycle, DependencyRule, RuleChecks} from './governance-contracts.mjs' */
 const LIFECYCLE_FIELDS = [
   'owner', 'rationale', 'status', 'review_after', 'expires_at', 'requires', 'conflicts_with', 'supersedes',
 ];
@@ -366,7 +366,7 @@ function checkRelationships(rules, today = new Date().toISOString().slice(0, 10)
 
 // @ts-check
 /** @import {YamlValue, ParsedFields, MarkdownDocument, QuoteOptions, SerializeOptions, SerializedFields, Scalar} from './frontmatter-contracts.mjs' */
-/** @import {RuleChecks} from './governance-contracts.mts' */
+/** @import {RuleChecks} from './governance-contracts.mjs' */
 // Zero-dependency strict YAML frontmatter parser and serializer for rulebook.
 
 

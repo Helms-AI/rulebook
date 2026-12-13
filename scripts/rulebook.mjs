@@ -51,7 +51,7 @@ import { bootstrapRulebook } from '../lib/bootstrap.mjs';
 import { evaluateLifecycleNudge } from '../lib/nudges.mjs';
 import { ALL_OPTIMIZATION_DOMAINS, applyOptimizations, optimizeAll } from '../lib/optimizer.mjs';
 import { buildRulebookDashboardSnapshot, startDashboardServer } from '../lib/dashboard.mjs';
-import { explainHarnessDiscovery } from '../lib/spi-port.mjs';
+import { explainHarnessDiscovery } from '../lib/spi-discovery.mjs';
 import {
   evaluateCommandAgainstPolicies,
   evaluateNetworkAgainstPolicies,

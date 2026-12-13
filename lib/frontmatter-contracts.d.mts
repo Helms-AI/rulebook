@@ -1,4 +1,4 @@
-import type { Lifecycle } from './governance-contracts.mts';
+import type { Lifecycle } from './governance-contracts.d.mts';
 import type { Mode } from './simulation.mts';
 
 export type Scalar = string | number | boolean | null;
