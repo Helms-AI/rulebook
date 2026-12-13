@@ -38,3 +38,23 @@ test('contract ranges combine alternatives, compatibility bounds, and explicit p
   assert.ok(parsed);
   for (const range of ['','*','1.0.0']) assert.equal(satisfiesRangeLite(parsed, range), true);
 });
+
+test('multi-digit and mixed prereleases keep numeric identifiers before all lexical ones',()=>{
+  assert.deepEqual(parseSemverLite('120.0.1'),{major:120,minor:0,patch:1,pre:[]});
+  const ordered=['9','10','-','0a','1b','a0','z9'];
+  for(const [i,left] of ordered.entries()){
+    for(const [j,right] of ordered.entries()){
+      const a=parseSemverLite('1.0.0-'+left);
+      const b=parseSemverLite('1.0.0-'+right);
+      assert.ok(a && b);
+      assert.equal(Math.sign(cmpSemverLite(a,b)),Math.sign(i-j),left+' vs '+right);
+    }
+  }
+  assert.equal(satisfiesRangeLite('1.2.3-beta','*'),true);
+  assert.equal(satisfiesRangeLite('invalid','x'),false);
+  assert.equal(satisfiesRangeLite('1.2.3-beta','<1.2.3'),false);
+  assert.equal(satisfiesRangeLite('1.2.3-dev-2','1.2.3-dev-2'),true);
+  for(const [range,upper] of [['^1.0.0','2.0.0'],['^0.2.1','0.3.0'],['^0.0.1','0.0.2'],['~1.2.1','1.3.0']] as const){
+    assert.equal(satisfiesRangeLite(upper+'-z',range+' >='+upper+'-a'),true);
+  }
+});

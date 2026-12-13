@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Typed [streamed hub snapshots](workflows/hub-and-packs.md#cloneless-multi-provider-streaming-transports), required full snapshot coverage and added [SPI version mutation tests](workflows/local-development.md#mutation-testing).
 - Unified [project and global rule preparation](workflows/projections-and-ci.md), typed both compilers and corrected budget accounting for hub names inherited from JavaScript objects.
 - Typed [executable policy documents](reference/canonical-schema.md#executable-policy-documents), protected existing Claude permissions and corrected file decision precedence.
 - Batched [machine registry](workflows/optimization-and-hygiene.md) writes during directory scans and corrected stale workspace subscriptions.

@@ -11,6 +11,7 @@ interface MutationSuite {
 const suites: readonly MutationSuite[] = [
   {module:'harness-registry',extension:'mjs',testFilter:'--test-name-pattern="registry snapshots|all combinations"'},
   {module:'simulation',extension:'mts'},
+  {module:'spi-version',extension:'mjs'},
   {module:'optimizer-core',source:'optimizers/types',extension:'mjs'},
   {module:'governance',extension:'mjs'},
   {module:'spi-dispatch',extension:'mjs',testFilter:'--test-skip-pattern="exec provider"'},

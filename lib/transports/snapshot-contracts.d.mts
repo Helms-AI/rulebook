@@ -72,3 +72,40 @@ export interface NotModified<T> {
   readonly notModified: true;
   readonly snapshot: T;
 }
+
+import type {HubLocator,VirtualHubSnapshot} from './types.mjs';
+export interface SnapshotInput {
+  files:Map<string,string|null>|Record<string,string|null>|null;
+  locator:HubLocator;
+  hubNameHint?:string|null;
+  revision?:string|null;
+  etag?:string|null;
+  fetchedAt?:string;
+}
+export type SnapshotWire = Omit<VirtualHubSnapshot,'packsMap'|'rulesByRel'|'policiesByRel'> & {
+  packsMap?:Map<string,HubPack>|[string,HubPack][]|Record<string,HubPack>;
+  rulesByRel?:Map<string,SnapshotRule>;
+  policiesByRel?:Map<string,SnapshotPolicy>;
+};
+export interface SourceDocument {
+  name?:JsonValue;
+  remote?:JsonValue;
+  path?:JsonValue;
+  ref?:JsonValue;
+  transport?:JsonValue;
+  packs?:JsonValue;
+  include?:JsonValue;
+  exclude?:JsonValue;
+  id?:JsonValue;
+  locked?:JsonValue;
+  harnesses?:JsonValue;
+  rules?:JsonValue;
+  policies?:JsonValue;
+  description?:JsonValue;
+  version?:JsonValue;
+  initialized?:JsonValue;
+  synthesized?:JsonValue;
+  defaultPacks?:JsonValue;
+  requiredPacks?:JsonValue;
+  extends?:JsonValue;
+}

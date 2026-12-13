@@ -18,6 +18,7 @@ const required = [
   'lib/spi-version.mjs',
   'lib/transaction.mjs',
   'lib/transports/archive.mjs',
+  'lib/transports/snapshot.mjs',
   'lib/transports/types.mjs',
 ];
 const metrics = ['lines', 'statements', 'functions', 'branches'];
