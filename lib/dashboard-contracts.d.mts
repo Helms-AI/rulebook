@@ -19,6 +19,7 @@ export interface ServerOptions extends SnapshotOptions {
   port?:number;
   host?:string;
   openBrowser?:boolean;
+  launchBrowser?:(url:string)=>void;
   debounceMs?:number;
 }
 export interface Server {ok:true;url:string;port:number;close():Promise<void>}

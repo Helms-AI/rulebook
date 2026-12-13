@@ -131,3 +131,40 @@ test('rule overlap across scopes includes headings, manual review and stale glob
   assert.ok(report.actions.some(a=>a.code.includes('glob')));
   assert.ok(report.semanticPackets.some(p=>p.title.includes('Testing')||p.promptHint.includes('Testing')));
 });
+
+test('overlap suggestions distinguish unrelated hubs, transitive parents and promotion targets',t=>{
+  const ctx=setup(t);
+  const {root,repo,targets}=ctx;
+  const common='Keep reviews focused and include a regression test for every change to the documented runtime behavior. ';
+  const extra=join(root,'extra');
+  for(const dir of [repo,extra]){
+    put(configPath(dir),'{"version":3,"initialized":true}');
+    put(join(dir,'.rules','shared.md'),common);
+    put(join(dir,'.rules','core.md'),'Add repository-wide invariants, build/test commands');
+    put(join(dir,'.rules','unique.md'),dir);
+  }
+  targets.projects.push(extra);
+  for(const name of ['large','small','child','leaf']){
+    const dir=join(root,name);
+    const parents=name==='child'?['small']:name==='leaf'?['child','small']:[];
+    put(join(dir,'rulebook-hub.json'),JSON.stringify({name,version:2,extends:parents}));
+    for(const id of ['a','b'])put(join(dir,'rules',id+'.md'),common.repeat(2)+id+name);
+    if(name==='large'){
+      put(join(dir,'rules','shared.md'),common);
+      put(join(dir,'packs','invalid.json'),'{');
+      put(join(dir,'packs','ignore.txt'),'not a pack');
+    }
+    targets.hubs.push({dir,name,remote:null,source:'test',existsLocally:true,subscribers:[]});
+  }
+  const report=optimizeHubs(ctx);
+  assert.equal(report.actions.filter(a=>a.code==='multi_repo_hub_promotion_candidate').length,1);
+  const suggestions=report.semanticPackets.filter(p=>p.kind==='hub_inheritance_refactor');
+  assert.equal(suggestions.length,3);
+  for(const packet of suggestions){
+    assert.match(packet.title,/large/);
+    assert.match(packet.excerpts[0]??'',/Near match/);
+  }
+  put(join(root,'small','rules','shared.md'),common);
+  const exact=optimizeHubs(ctx).semanticPackets.find(p=>p.kind==='hub_inheritance_refactor' && p.title.includes('small'));
+  assert.equal(exact?.similarityScore,1);
+});

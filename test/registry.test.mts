@@ -1,3 +1,4 @@
+import os from "node:os";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {join} from 'node:path';
@@ -112,4 +113,54 @@ test('refresh removes disabled and removed subscribers while keeping independent
   assert.deepEqual(reg.hubs['b']?.subscribers,[]);
   fs.rmSync(other,{recursive:true});
   assert.deepEqual(loadMachineRegistry(env).hubs['a']?.subscribers,[]);
+});
+
+test('relative subscription paths follow the project and explicit paths follow the requested working directory',t=>{
+  const root=temp(t);
+  const env={HOME:root,RULEBOOK_HOME:join(root,'state')};
+  const repo=join(root,'project');
+  const hub=join(root,'team');
+  fs.mkdirSync(join(hub,'rules'),{recursive:true});
+  const manifest=join(hub,'rulebook-hub.json');
+  fs.writeFileSync(manifest,'{"name":"central","extends":["base:core"]}');
+  saveProjectConfig(repo,{hubs:[{name:'central',path:'../team'},{name:'other',path:'~/absent'}]});
+  recordWorkspace(repo,{env});
+  const registry=loadMachineRegistry(env);
+  assert.equal(registry.hubs['central']?.path,hub);
+  const config={cwd:root,env};
+  for(const spec of ['team/rules','~/team','CENTRAL']){
+    const byName=resolveOptimizationTargets({...config,repos:[spec]});
+    assert.equal(byName.primaryHub,hub);
+  }
+  const cwd=resolveOptimizationTargets({...config,cwd:join(hub,'rules')});
+  assert.equal(cwd.primaryHub,hub);
+  assert.deepEqual(cwd.projects,[repo]);
+  const explicit=resolveOptimizationTargets({...config,hubNames:['team']});
+  assert.equal(explicit.hubs.find(h=>h.name==='central')?.dir,hub);
+  const scoped=resolveOptimizationTargets({...config,repos:['project'],hubNames:['central']});
+  assert.deepEqual(scoped.hubs.map(h=>h.dir),[hub]);
+  assert.equal(resolveOptimizationTargets({...config,directories:['project']}).primaryRepo,repo);
+  for(const raw of ['[]','{}','not-json']){
+    fs.writeFileSync(manifest,raw);
+    assert.equal(recordHub({hubDir:hub,env})?.name,'team');
+  }
+});
+
+test('registry excludes transient paths while retaining real projects in a temporary home',t=>{
+  const home=temp(t);
+  const env={HOME:home};
+  const elsewhere=temp(t);
+  const repo=join(home,'repo');
+  const tree=join(home,'.worktrees','test');
+  for(const path of [repo,tree,elsewhere])saveProjectConfig(path,{});
+  assert.ok(recordWorkspace(repo,{env}));
+  assert.equal(recordWorkspace(tree,{env}),null);
+  assert.equal(recordWorkspace(elsewhere,{env}),null);
+  assert.equal(recordHub({hubDir:tree,env}),null);
+  assert.equal(recordHub({name:'shared',subscriber:elsewhere,env}),null);
+  assert.equal(recordHub({env}),null);
+  assert.equal(recordHub({name:'shared',subscriber:'global',env})?.name,'shared');
+  assert.deepEqual(Object.keys(loadMachineRegistry(env).workspaces),[repo]);
+  assert.equal(expandHomePath('~',{USERPROFILE:home}),home);
+  assert.equal(expandHomePath('~',{}),os.homedir());
 });

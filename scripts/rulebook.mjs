@@ -946,7 +946,10 @@ async function main() {
       const file = positionals[1] || (flags.file?.[0]);
       if (!file) throw new Error('Usage: rulebook policy upsert <policy.json> [--global | --repo <dir>]');
       const parsed = loadPolicy(file);
-      const res = upsertPolicy({ ...parsed, scope, repoRoot: targetRepo });
+      const {id, description, locked, harnesses, rules} = parsed;
+      const res = upsertPolicy(defined(/** @type {const} */ ({
+        id, description, locked, harnesses, rules, scope, repoRoot: targetRepo,
+      })));
       const result=res.ok && !flags['no-sync'] ? {...res,sync:targetRepo===null ? syncGlobal() : applySync(targetRepo)} : res;
       printJson(result, res.ok);
       return;

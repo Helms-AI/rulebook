@@ -36,7 +36,7 @@ export interface Location {repoRoot?:string|null; env?:NodeJS.ProcessEnv; scope?
 export interface Upsert extends Location {id:string; description?:string; locked?:boolean; harnesses?:string[]|null; rules?:Rule[]}
 export type Saved = (Validation & {ok:false}) | {ok:true;action:'updated'|'created';id:string;file:string;policy:Policy;autoOptimized?:string[]};
 export type Removed = {ok:true;id:string;removed:string}|{ok:false;error:string};
-export interface Token {type:'punct'|'string'|'ident';value:string}
+export interface Token {type:'punct'|'string'|'ident'|'invalid';value:string}
 export type Literal = string|boolean|null|Literal[];
 export interface Parsed {ok:boolean; rules:Rule[]; errors:string[]}
 interface Match<D extends FileDecision> {policyId:string;sourcePath:string|null;decision:D;justification:string}

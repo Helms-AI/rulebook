@@ -6,8 +6,8 @@ status: stable
 tags: [development, testing, mcp, hot-reload, packaging, pre-commit, hooks, website]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:58:00Z"
-stale_after: "2027-06-11T23:58:00Z"
+  at: "2026-12-13T22:45:00Z"
+stale_after: "2027-06-11T22:45:00Z"
 ---
 
 # Local Development & Zero-Install Testing
@@ -15,6 +15,8 @@ stale_after: "2027-06-11T23:58:00Z"
 ## Typed regression tests
 
 Use Node 24 and run `npm ci` in the repository root for development. Run `npm run build:runtime` to compile the typed analysis module to ESM for environments without native TypeScript support. Vendoring, strict checks, typed tests and coverage build the runtime and its declarations automatically. Only the simulation entry point needs compilation. Node 24 can run the source directly. Run `npm run typecheck` for strict checking of all TypeScript and JavaScript source under `lib/` and `scripts/` and `npm run test:typed` for the CLI regression suite. Run `npm run coverage` to exercise both the existing JavaScript tests and the TypeScript tests and measure all source modules in `lib/` and `scripts/`, including unexecuted files. The coverage run limits concurrency to four test files to reduce contention during MCP startup. Runtime coverage excludes compiled duplicates and declaration-only `*.d.mts` files. TypeScript checks all declarations. CI requires at least 96% lines and statements, 99% functions and 86% branches. The analysis entry point, CLI option parser, shared filesystem watcher and workspace scan, configuration decoders, reference search and matrix, optimizer utilities, shared-section extraction and interviews, archive codecs, worker bridge, provider decoders, the policy guard handler, streamed snapshots, hub locators, cross-harness audits, bootstrap, subscription operations and storage, hub pulls, catalog search, hub graph traversal and selection, hub resolution, local manifests, shared hub decoders, registration, Git operations, hub targets, pack resolution, hub materialization, legacy migration, harness registry, adapters, frontmatter, glob conversion, governance, transactions, recovery journal, simulation, SPI version matching, descriptor decoding and dispatch must reach 100% on every metric. Inspect `coverage/lcov.info` for uncovered branches. These floors protect the current baseline as coverage grows. The website, host hooks, and Studio need separate checks. Studio and the runtime share the vendored declarations in `lib/dashboard-views.d.mts`. Runtime installations require no development dependencies.
+
+The dashboard uses one hub snapshot for the catalog, rule bodies, policy details and local hub overlap analysis. Subscription freshness is checked independently. A reconnect with an outdated UI revision requests a reload before replaying data changes.
 
 Both the dashboard and plugin source watcher use the same directory subscription adapter. It falls back to non-recursive subscriptions through four levels of child directories if the platform lacks recursive watching. Callers supply separate file filters. Closing one subscription releases all its handles. Both consumers use the same two-level workspace scan under `~/GitHub` when `RULEBOOK_HOME` is unset.
 

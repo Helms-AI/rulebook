@@ -65,7 +65,9 @@ test('CLI round trips project and global authoring, lifecycle, optimization and 
     run(['check', ...scope], /"inSync": true/);
     run(['restore', ...scope], /backups/i);
     run(['config', 'migrate', ...scope], /"ok": true/);
-    run(['absorb', ...scope, '--dry-run', '--from-event'], /"ok": true/, '{}');
+    for(const input of ['{}','{"data":{"scope":"global"}}','{"data":{"scope":"unknown"}}','{','']){
+      run(['absorb', ...scope, '--dry-run', '--from-event'], /"ok": true/, input);
+    }
     run(['remove', 'feature', ...scope], /feature.md/);
   }
   run(['status'], /pluginVersion/);
@@ -111,6 +113,10 @@ test('CLI policy import, list and cleanup in a temporary workspace', t => {
   run(['policy', 'check', '--url', 'https:\/\/example.com'], /network/);
   const projected = join(repo, '.codex/rules/rulebook-example.rules');
   run(['policy', 'import', projected, '--id', 'copy'], /"ok": true/);
+  const malformed=join(repo,'malformed.rules');
+  writeFileSync(malformed, "prefix_rule(pattern=['changed'])\nnetwork_rule(host='unfinished'");
+  reject(['policy','import',malformed,'--id','copy'],/expected comma/);
+  assert.match(readFileSync(join(repo,'.rules/policies/copy.json'),'utf8'),/example/);
   run(['policy', 'remove', 'copy'], /"ok": true/);
   run(['policy', 'remove', 'example'], /"ok": true/);
   writeFileSync(policy, '');

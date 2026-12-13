@@ -106,6 +106,10 @@ test('hub choices and conditional arguments distinguish operational errors from 
   const hub_path=f.hub;
   await invoke(f,'rules_init',{});
   await invoke(f,'hub_init',{name:'team',hub_path,commit:false,git_init:false});
+  await invoke(f,'hub_register',{action:'register',name:'team',hub_path,set_default:true});
+  assert.match(await invoke(f,'hub_register',{}),/team/);
+  assert.match(await invoke(f,'hub_register',{action:'transports'}),/gist/);
+  assert.match(await invoke(f,'hub_sync',{push:true,hub_path:join(hub_path,'absent'),dry_run:true}),/does not exist/);
   await invoke(f,'hub_store',{hub_path,name:'example',mode:'always',body:'Check edits.',pack:'base',commit:false});
   assert.match(await invoke(f,'hub_browse',{hub_path,action:'read',rule_path:'example.md'}),/Check edits/);
   assert.match(await invoke(f,'hub_browse',{hub_path,action:'search',query:'example'}),/example/);
@@ -139,5 +143,50 @@ test('dashboard validates standalone actions and tabs before mutation',async t=>
     const r=await fetch(server.url+'/api/action',{method:'POST',body:JSON.stringify({action})});
     assert.equal(r.status,200);
     assert.match(await r.text(),action==='sync'?/No initialized scope/:/snapshot/);
+  }
+});
+
+test('failed Starlark imports preserve existing policies across scopes',async t=>{
+  const f=setup(t);
+  const method='resources/templates/list';
+  assert.deepEqual(await handleRpc({jsonrpc:'2.0',id:8,method},f),{jsonrpc:'2.0',id:8,result:{resourceTemplates:[]}});
+  for(const scope of ['project','global']){
+    await invoke(f,'rules_init',{scope});
+    const request={scope,action:'import',id:'sample',starlark:"prefix_rule(pattern=['demo'], decision='prompt')"};
+    assert.match(await invoke(f,'policy_manage',request),/"sync":/);
+    const initial=await invoke(f,'policy_manage',{scope});
+    assert.match(initial,/demo/);
+    for(const starlark of ['# empty',request.starlark+"\nnetwork_rule(host='missing'",'prefix_rule(pattern=[)])']){
+      assert.match(await invoke(f,'policy_manage',{...request,starlark}),/errors/);
+      assert.equal(await invoke(f,'policy_manage',{scope}),initial);
+    }
+    assert.doesNotMatch(await invoke(f,'policy_manage',{...request,description:'testing',sync:false}),/"sync":/);
+    assert.doesNotMatch(await invoke(f,'policy_manage',{scope,id:'sample',action:'remove',sync:false}),/"sync":/);
+  }
+});
+
+test('SSE reconnect prioritizes UI reload over stale data and handles Last-Event-ID',async t=>{
+  const f=setup(t);
+  const opened:string[]=[];
+  const server=await startDashboardServer({...f,launchBrowser:url=>opened.push(url)});
+  t.after(()=>server.close());
+  assert.deepEqual(opened,[server.url]);
+  for(const [suffix,expected] of [['?ui=old&since=old','ui-reload'],['','snapshot']] as const){
+    const response=await fetch(server.url+'/api/events'+suffix,{headers:{'Last-Event-ID':'old'},signal:AbortSignal.timeout(5000)});
+    assert.equal(response.status,200);
+    const reader=response.body?.pipeThrough(new TextDecoderStream()).getReader();
+    assert.ok(reader);
+    let text='';
+    try {
+      while(!text.includes('event: '+expected)){
+        const part=await reader.read();
+        assert.ok(!part.done);
+        text+=part.value;
+      }
+      assert.match(text,/event: ready/);
+      assert.ok(text.includes('event: '+expected));
+      if(expected==='ui-reload')assert.doesNotMatch(text,/event: snapshot/);
+      else assert.match(text,/"changedScope":"reconnect"/);
+    } finally {await reader.cancel();}
   }
 });

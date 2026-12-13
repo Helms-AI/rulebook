@@ -6,8 +6,8 @@ status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T22:20:00Z"
-stale_after: "2027-06-11T22:20:00Z"
+  at: "2026-12-13T22:36:00Z"
+stale_after: "2027-06-11T22:36:00Z"
 ---
 
 # CLI & MCP Reference
@@ -19,6 +19,8 @@ Most `rules_*` and `hub_subscribe` / `hub_sync` tools accept `scope: "project" |
 ## Input validation
 
 Each MCP command uses its advertised input schema for handler types and validation. Missing required arguments, wrong value types and unsupported enum values return JSON-RPC error `-32602`. The MCP server validates policy entries before calling the handler. Use `tools/list` to check which inputs each tool accepts.
+
+CLI and MCP commands share an option filter that preserves explicit false, zero and empty values while omitting absent fields. Policy imports validate the entire recognized Starlark input before saving. Incomplete strings, lists or calls, missing separators and repeated keyword arguments stop the import and leave the previous policy unchanged. JSON policy files supply policy fields only. The command determines the destination and environment.
 
 CLI switches can precede positional arguments. Set a switch explicitly with `=true`, `=false`, `=1` or `=0`. Options that require a value reject missing values. Use `--` to end option parsing. Optimization accepts repeated repository selectors. Other commands take a single `--repo`.
 

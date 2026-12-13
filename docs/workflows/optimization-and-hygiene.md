@@ -6,8 +6,8 @@ status: stable
 tags: [optimize, wizard, hygiene, registry, hubs, storage, policies, nudges]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:56:00Z"
-stale_after: "2027-06-11T23:56:00Z"
+  at: "2026-12-13T22:45:00Z"
+stale_after: "2027-06-11T22:45:00Z"
 ---
 
 # Optimization, Machine Registry & Lifecycle Nudges
@@ -54,7 +54,11 @@ node scripts/rulebook.mjs optimize policies
 node scripts/rulebook.mjs optimize apply --safe-only
 ```
 
+Resolve a relative subscription path from the subscribing project. Relative directory and explicit hub selectors use the requested working directory. Home-relative paths use the selected user home.
+
 ## Domain Analyzers & Safe Auto-Fixes
+
+The hub optimizer offers a pull when a completed freshness check finds pending changes. It leaves unresolved hubs and local conflicts for review. A successful pull removes the suggestion on the next scan.
 
 Each domain returns a typed scorecard. Scores start at 100. Each error costs 18 points, each warning costs 8 and each informational action costs 3. Semantic review packets cost 4 points each up to a combined 18. Scores stop at zero. Grades A, B, C and D start at 92, 82, 70 and 55 respectively. Lower scores receive F.
 
