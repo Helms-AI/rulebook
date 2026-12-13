@@ -76,3 +76,11 @@ export interface HubRecords {
   nextHubsRecord:Record<string,LockedHub>;
   reports:Map<string,HubReport>;
 }
+
+// Internal capability supplied by local writers, never deserialized from command options.
+export interface Promotion {
+  source:string;
+  original:string;
+  target:string;
+  content:string;
+}

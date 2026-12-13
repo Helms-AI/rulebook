@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:40:00Z"
-stale_after: "2027-06-11T23:40:00Z"
+  at: "2026-12-13T23:45:00Z"
+stale_after: "2027-06-11T23:45:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -245,3 +245,15 @@ Hub repositories distribute **both** Markdown rules (`rules/**/*.md`) and execut
 ## Subscription recovery
 
 Subscribe, unsubscribe and reorder share a typed store. Project configuration, local hub paths and the ignore file participate in one journaled update. A later subscription operation recovers interrupted writes before loading the configuration. Global changes use a separate journal. Registration and pulling follow the subscription commit. If pulling fails, correct the selection or remote and retry the pull. A rule already provided by a selected pack is removed from explicit includes regardless of input order.
+
+## Promotion and personal exports
+
+Rule and policy promotions with local linking verify the content selected by the pull. If the hub cannot be resolved, the selection omits a promoted file or its contents differ, the original stays in place. A successful pull journals source removal together with the materialized files and lock. Projection synchronization follows that transaction. The upstream write and subscription can remain even if a later step fails. Inspect the linked result before retrying. Policy promotion preserves the source lock unless explicitly changed.
+
+Local and streamed personal exports share one rendering step. Only the exact generated global starter is skipped when other rules exist. Edited starters remain eligible for export. Conflicting destinations stop export before any source is removed.
+
+## Inheritance recovery
+
+Rulebook compares both normalized text and parsed metadata before removing a duplicate child rule. A rule with a different priority, lifecycle or harness selection stays local. Pack rewrites retain policy references and extension fields. The child rules, packs, manifest, README and legacy validator are written under one recovery journal. After an interrupted write, rerun the refactor with the same home and child path. Even a preview first restores interrupted changes. Git commits and registry updates follow the file transaction.
+
+The hub facade delegates rule explanations and installation status to a separate reporting module. Both use the same typed projection plans as synchronization. An explanation without a project path defaults to the current directory.
