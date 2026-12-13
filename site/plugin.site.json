@@ -150,7 +150,7 @@
     {
       "version": "0.2.0",
       "date": "2026-12-10",
-      "summary": "Standalone repository with centralized hub repos (including plugin-site-rulebook-hub), SHA-256 hub-lock.json, global scope, 19 MCP tools and 16 bundled provider docs, zero-install cross-harness dev workflow, pre-commit docs-sync hook, and rulebook.helms.ai OKF 0.2 docs portal."
+      "summary": "Standalone repository with centralized hub repos, SHA-256 hub-lock.json, global scope, 19 MCP tools and 16 bundled provider docs, zero-install cross-harness dev workflow, pre-commit docs-sync hook, and rulebook.helms.ai OKF 0.2 docs portal."
     },
     {
       "version": "0.1.0",

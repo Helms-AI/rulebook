@@ -6,8 +6,8 @@ status: stable
 tags: [architecture, projections, budgets, audit, ci, pre-commit]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T01:19:37Z"
-stale_after: "2027-06-11T01:19:37Z"
+  at: "2026-12-13T05:52:47Z"
+stale_after: "2027-06-11T05:52:47Z"
 ---
 
 # Projections, Budgets & CI
@@ -83,7 +83,9 @@ node .rules/sync.mjs --check
 
 `sync.mjs --check` exits `1` whenever any projection (`AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`, `.agents/rules/`, or `.rules/.manifest.json`) has drifted from `.rules/`.
 
-In plugin repositories adopting the shared `plugin-site-rulebook-hub` template, `.githooks/pre-commit` (activated via `npm run hooks:install` in `site/`) runs `site/scripts/check-docs-precommit.mjs`, which automatically invokes `.rules/sync.mjs --check` whenever `.rules/` or compiled rule projections are staged — alongside OKF 0.2 validation and staged code-to-docs parity checks.
+Rulebook subscribes to `plugin-full` from `ryanhelms/rulebook-global-hub` in both `.rules/config.json` and `site/deploy.config.json`. The public pack locks the Git worktree and strict typing rules. Keep project overrides for credentials and Cloudflare deployment under `.rules/` and keep personal subscriptions in global scope.
+
+In repositories using `plugin-site-template`, `.githooks/pre-commit` (activated via `npm run hooks:install` in `site/`) runs `site/scripts/check-docs-precommit.mjs`, which automatically invokes `.rules/sync.mjs --check` whenever `.rules/` or compiled rule projections are staged — alongside OKF 0.2 validation and staged code-to-docs parity checks.
 
 ## Related Documentation
 

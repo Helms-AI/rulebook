@@ -6,8 +6,8 @@ status: stable
 tags: [schema, frontmatter, config, globs, specification]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T01:26:03Z"
-stale_after: "2027-06-11T01:26:03Z"
+  at: "2026-12-13T05:52:47Z"
+stale_after: "2027-06-11T05:52:47Z"
 ---
 
 # Canonical Schema & Frontmatter
@@ -54,7 +54,7 @@ Use semantic landmarks and design-system tokens instead of hardcoded colors.
 Because Antigravity scans `.agents/rules/` only 1 level deep (and Claude skills require flat directory names), nested canonical paths are flattened deterministically with `--` separators when `id` is omitted:
 
 - `.rules/frontend/react.md` -> slug `frontend--react` -> `.agents/rules/frontend--react.md` and `.claude/skills/rule-frontend--react/SKILL.md`
-- `.rules/hub/plugin-site-rulebook-hub/stacks/plugin-authoring.md` -> slug `hub--plugin-site-rulebook-hub--stacks--plugin-authoring`
+- `.rules/hub/rulebook-global-hub/stacks/plugin-authoring.md` -> slug `hub--rulebook-global-hub--stacks--plugin-authoring`
 
 Duplicate slugs within local rules (or within non-overridden hub rules) are rejected during planning.
 
@@ -91,16 +91,8 @@ Rulebook v0.3.0 makes a clean break to **config v3** (`"version": 3` with an ord
   "hubs": [
     {
       "enabled": true,
-      "name": "org-base-hub",
-      "remote": "https://github.com/ryanhelms/org-base-hub.git",
-      "packs": ["base"],
-      "include": [],
-      "exclude": []
-    },
-    {
-      "enabled": true,
-      "name": "plugin-site-rulebook-hub",
-      "remote": "https://github.com/ryanhelms/plugin-site-rulebook-hub.git",
+      "name": "rulebook-global-hub",
+      "remote": "https://github.com/ryanhelms/rulebook-global-hub.git",
       "packs": ["plugin-full"],
       "include": [],
       "exclude": []
@@ -145,19 +137,19 @@ If someone edits a generated import, `rulebook absorb` stops before writing cano
 
 ## Hub Manifest (`rulebook-hub.json` v2)
 
-Hub repositories declare optional parent inheritance and mandatory packs in `rulebook-hub.json`:
+The public `rulebook-global-hub` has no parent hubs or mandatory packs. The following example shows how a separate team hub can specify both in `rulebook-hub.json`.
 
 ```json
 {
   "version": 2,
-  "name": "plugin-site-rulebook-hub",
+  "name": "team-plugin-hub",
   "description": "Shared standards for plugin repositories and docs portals",
   "defaultPacks": ["plugin-core"],
   "requiredPacks": ["security-baseline"],
   "extends": [
     {
       "name": "org-base-hub",
-      "remote": "https://github.com/ryanhelms/org-base-hub.git",
+      "remote": "https://github.com/example-org/org-base-hub.git",
       "packs": ["base"]
     }
   ]
@@ -200,13 +192,13 @@ Hub repositories declare optional parent inheritance and mandatory packs in `rul
     ]
   },
   "hubs": {
-    "plugin-site-rulebook-hub": {
-      "path": "/Users/you/GitHub/ryanhelms/plugin-site-rulebook-hub",
-      "remote": "https://github.com/ryanhelms/plugin-site-rulebook-hub.git",
+    "rulebook-global-hub": {
+      "path": "/Users/you/GitHub/ryanhelms/rulebook-global-hub",
+      "remote": "https://github.com/ryanhelms/rulebook-global-hub.git",
       "defaultBranch": "main"
     }
   },
-  "defaultHub": "plugin-site-rulebook-hub"
+  "defaultHub": "rulebook-global-hub"
 }
 ```
 

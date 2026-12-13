@@ -6,8 +6,8 @@ status: stable
 tags: [quickstart, install, init, sync, audit]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T01:19:37Z"
-stale_after: "2027-06-11T01:19:37Z"
+  at: "2026-12-13T05:52:47Z"
+stale_after: "2027-06-11T05:52:47Z"
 ---
 
 # Quickstart
@@ -87,12 +87,12 @@ Rulebook validates frontmatter and Claude brace budgets, writes `.rules/api-rout
 
 ## 4. Optionally Subscribe to a Centralized Hub
 
-Rulebook works standalone without any hub. To share packs across repositories (such as `ryanhelms/plugin-site-rulebook-hub`):
+Rulebook works without a hub. To use the public plugin rules shared by this repository and its website, subscribe to `plugin-full` from [ryanhelms/rulebook-global-hub](https://github.com/ryanhelms/rulebook-global-hub).
 
 ```bash
 node scripts/rulebook.mjs hub subscribe \
-  --hub plugin-site-rulebook-hub \
-  --remote https://github.com/ryanhelms/plugin-site-rulebook-hub.git \
+  --hub rulebook-global-hub \
+  --remote https://github.com/ryanhelms/rulebook-global-hub.git \
   --packs plugin-full
 ```
 

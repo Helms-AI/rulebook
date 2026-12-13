@@ -5,9 +5,9 @@ description: Compose 1-to-many ordered hubs, cloneless streaming transports (Git
 status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
-  by: rulebook/0.7.0
-  at: "2026-12-11T20:25:00Z"
-stale_after: "2027-06-11T00:00:00Z"
+  by: rulebook/0.8.0
+  at: "2026-12-13T05:52:47Z"
+stale_after: "2027-06-11T05:52:47Z"
 ---
 
 # Centralized Hubs & Packs
@@ -18,26 +18,30 @@ Rulebook works standalone per project without any hub. For multi-repo organizati
 
 Initializing a hub with `hub_init` (or `node scripts/rulebook.mjs hub init <dir>`) scaffolds `rulebook-hub.json` v2 (with optional `extends` and `requiredPacks`), `rules/{global,stacks,workflows}/`, `policies/`, `packs/base.json`, and an auto-maintained `README.md` catalog, auto-commits locally (never auto-pushes), and registers the hub in `~/.config/rulebook/config.json`.
 
-A real multi-pack hub such as `ryanhelms/plugin-site-rulebook-hub` looks like:
+The `plugin-full` pack in [ryanhelms/rulebook-global-hub](https://github.com/ryanhelms/rulebook-global-hub) resolves entirely within the public hub. The tree below shows the packs involved and the 16 rules and one policy they provide.
 
 ```text
-plugin-site-rulebook-hub/
+rulebook-global-hub/
 ├── rulebook-hub.json
 ├── README.md
 ├── packs/
 │   ├── base.json
+│   ├── engineering-standards.json
 │   ├── git-workflow.json
 │   ├── plugin-core.json
 │   ├── plugin-site.json
-│   ├── plugin-website.json
 │   ├── plugin-site-full.json
 │   └── plugin-full.json
+├── policies/
+│   └── git-guardrails.json
 └── rules/
     ├── global/
     │   ├── core.md
     │   ├── docs-code-parity.md
     │   ├── documentation-standard.md
-    │   └── security-no-secrets.md
+    │   ├── git-worktrees.md
+    │   ├── security-no-secrets.md
+    │   └── strict-typing-and-design-patterns.md
     ├── stacks/
     │   ├── helms-console-ui.md
     │   ├── plugin-authoring.md
@@ -54,24 +58,24 @@ plugin-site-rulebook-hub/
 
 ### Composable Pack & Hub Inheritance
 
-Rulebook supports three orthogonal composition primitives that work seamlessly together:
+The examples below use separate hubs named `team-plugin-hub` and `org-base-hub`. Substitute hubs you maintain when editing inheritance or promoting a rule.
 
 1. **1-to-many ordered hub subscriptions (`hubs: [...]`):** Subscribe a project or global scope to multiple hubs in order. `hub_subscribe` upserts by hub name by default, supports `--before` / `--after` / `--position` / `--replace`, and pairs with `hub unsubscribe <name>` and `hub reorder <h1,h2,...>`.
-2. **Hub-to-hub inheritance (`rulebook-hub.json` v2 `extends`):** A specialized hub (such as `plugin-site-rulebook-hub`) can extend one or more parent hubs (such as `org-base-hub`) using `hub_extend` / `node scripts/rulebook.mjs hub extend --hub <child> --parent <base> --remote <url> --packs base`.
+2. **Hub-to-hub inheritance (`rulebook-hub.json` v2 `extends`):** A specialized hub (such as `team-plugin-hub`) can extend one or more parent hubs (such as `org-base-hub`) using `hub_extend` / `node scripts/rulebook.mjs hub extend --hub <child> --parent <base> --remote <url> --packs base`.
 3. **Intra-hub and cross-hub pack extends (`packs/<name>.json`):** Each pack declares `extends` (supporting local packs like `"base"` and cross-hub packs like `"org-base-hub:security"`) and `rules`. `resolvePackRulesAcrossGraph()` flattens packs deterministically, deduplicates rule paths, and rejects circular inheritance.
 
 ```bash
 # Configure hub-to-hub inheritance and mandatory packs
 node scripts/rulebook.mjs hub extend \
-  --hub plugin-site-rulebook-hub \
+  --hub team-plugin-hub \
   --parent org-base-hub \
-  --remote https://github.com/ryanhelms/org-base-hub.git \
+  --remote https://github.com/example-org/org-base-hub.git \
   --packs base \
   --required-packs plugin-core
 
 # Subscribe a repository to multiple hubs in order
 node scripts/rulebook.mjs hub subscribe --hub org-base-hub --packs base
-node scripts/rulebook.mjs hub subscribe --hub plugin-site-rulebook-hub --packs plugin-full --after org-base-hub
+node scripts/rulebook.mjs hub subscribe --hub team-plugin-hub --packs plugin-full --after org-base-hub
 ```
 
 ### Diamond Deduplication & Transitive Remote Resolution
@@ -108,13 +112,13 @@ Remote hubs do **not** require a local `git clone` or even a `git` binary. Ruleb
 
 ```bash
 # Stream a private personal GitHub hub on a new machine with zero git clone
-node scripts/rulebook.mjs bootstrap --global --personal-remote github:ryanhelms/personal-rulebook-hub
+node scripts/rulebook.mjs bootstrap --global --personal-remote github:example-user/personal-rulebook-hub
 
 # Export local ~/.config/rulebook/{rules,policies} directly to GitHub or a secret Gist without creating a local clone
-node scripts/rulebook.mjs hub export-personal --remote github:ryanhelms/personal-rulebook-hub --name ryanhelms-personal
+node scripts/rulebook.mjs hub export-personal --remote github:example-user/personal-rulebook-hub --name example-user-personal
 
 # Browse or subscribe to SSH, Google Drive, Cloudflare R2, or GitLab hubs in memory
-node scripts/rulebook.mjs hub browse --remote ssh://ryan@homelab/srv/rulebook-hub
+node scripts/rulebook.mjs hub browse --remote ssh://user@rules.example.com/srv/rulebook-hub
 node scripts/rulebook.mjs hub subscribe --remote gdrive://folder/1AbCdEfGhIjKlMn --packs base
 node scripts/rulebook.mjs hub subscribe --remote r2://helms-rules/org-hub.tar.gz --packs engineering-standards
 ```
@@ -128,12 +132,12 @@ node scripts/rulebook.mjs hub subscribe --remote r2://helms-rules/org-hub.tar.gz
 
 ## Storing & Promoting Rules (`hub_store`)
 
-You can write new hub rules directly or promote an existing project rule from `.rules/`:
+You can write new rules directly to your own hub or promote an existing project rule from `.rules/`.
 
 ```bash
 # Promote a local project rule into the hub, add to a pack, and link locally
 node scripts/rulebook.mjs hub store \
-  --hub plugin-site-rulebook-hub \
+  --hub team-plugin-hub \
   --from-repo-rule stacks/react-vite-plugin-site.md \
   --pack plugin-site \
   --link-local

@@ -23,16 +23,13 @@
   "hubs": [
     {
       "enabled": true,
-      "name": "plugin-site-rulebook-hub",
-      "remote": "https://github.com/ryanhelms/plugin-site-rulebook-hub.git",
+      "name": "rulebook-global-hub",
+      "remote": "https://github.com/ryanhelms/rulebook-global-hub.git",
       "packs": [
         "plugin-full"
       ],
       "include": [],
-      "exclude": [
-        "plugin-rulebook-hub/global/git-worktrees.md",
-        "plugin-rulebook-hub/global/strict-typing-and-design-patterns.md"
-      ]
+      "exclude": []
     }
   ],
   "initializedAt": "2026-12-10T18:56:34.177Z",

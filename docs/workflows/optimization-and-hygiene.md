@@ -5,9 +5,9 @@ description: Automate Rulebook tidiness across rules, storage, centralized hubs,
 status: stable
 tags: [optimize, wizard, hygiene, registry, hubs, storage, policies, nudges]
 generated:
-  by: rulebook/0.7.0
-  at: "2026-12-11T18:40:00Z"
-stale_after: "2027-06-11T00:00:00Z"
+  by: rulebook/0.8.0
+  at: "2026-12-13T05:52:47Z"
+stale_after: "2027-06-11T05:52:47Z"
 ---
 
 # Optimization, Machine Registry & Lifecycle Nudges
@@ -31,7 +31,7 @@ Every `optimize` CLI command and `optimize*` MCP tool accepts composable target 
 node scripts/rulebook.mjs optimize
 
 # Target 1-to-many repositories by path OR logical name from registry.json
-node scripts/rulebook.mjs optimize --repo rulebook --repo plugin-site-rulebook-hub
+node scripts/rulebook.mjs optimize --repo rulebook --repo rulebook-global-hub
 
 # Recursively discover all Rulebook projects & hubs under 1-to-many directories
 node scripts/rulebook.mjs optimize --directory ~/GitHub/my-org --directory ~/work
