@@ -6,15 +6,15 @@ status: stable
 tags: [development, testing, mcp, hot-reload, packaging, pre-commit, hooks, website]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:15:00Z"
-stale_after: "2027-06-11T23:15:00Z"
+  at: "2026-12-13T23:20:00Z"
+stale_after: "2027-06-11T23:20:00Z"
 ---
 
 # Local Development & Zero-Install Testing
 
 ## Typed regression tests
 
-Use Node 24 and run `npm ci` in the repository root for development. Run `npm run build:runtime` to compile the typed analysis module to ESM for environments without native TypeScript support. Vendoring, strict checks, typed tests and coverage build the runtime and its declarations automatically. Only the simulation entry point needs compilation. Node 24 can run the source directly. Run `npm run typecheck` for strict checking of TypeScript and migrated JavaScript modules and `npm run test:typed` for the CLI regression suite. Run `npm run coverage` to exercise both the existing JavaScript tests and the TypeScript tests and measure all source modules in `lib/` and `scripts/`, including unexecuted files. The coverage run limits concurrency to four test files to reduce contention during MCP startup. Runtime coverage excludes compiled duplicates and declaration-only `*.d.mts` files. TypeScript checks all declarations. CI requires at least 90% lines and statements, 98% functions and 80% branches. The analysis entry point, configuration decoders, reference search and matrix, optimizer utilities and interviews, archive codecs, worker bridge, provider decoders, streamed snapshots, hub locators, pack resolution, hub materialization, legacy migration, harness registry, adapters, frontmatter, glob conversion, governance, transactions, recovery journal, simulation, SPI version matching, descriptor decoding and dispatch must reach 100% on every metric. Inspect `coverage/lcov.info` for uncovered branches. These floors protect the current baseline as coverage grows. The website, hooks, and Studio need separate checks. Runtime installations require no development dependencies.
+Use Node 24 and run `npm ci` in the repository root for development. Run `npm run build:runtime` to compile the typed analysis module to ESM for environments without native TypeScript support. Vendoring, strict checks, typed tests and coverage build the runtime and its declarations automatically. Only the simulation entry point needs compilation. Node 24 can run the source directly. Run `npm run typecheck` for strict checking of TypeScript and migrated JavaScript modules and `npm run test:typed` for the CLI regression suite. Run `npm run coverage` to exercise both the existing JavaScript tests and the TypeScript tests and measure all source modules in `lib/` and `scripts/`, including unexecuted files. The coverage run limits concurrency to four test files to reduce contention during MCP startup. Runtime coverage excludes compiled duplicates and declaration-only `*.d.mts` files. TypeScript checks all declarations. CI requires at least 90% lines and statements, 98% functions and 80% branches. The analysis entry point, configuration decoders, reference search and matrix, optimizer utilities and interviews, archive codecs, worker bridge, provider decoders, streamed snapshots, hub locators, local manifests, shared hub decoders, pack resolution, hub materialization, legacy migration, harness registry, adapters, frontmatter, glob conversion, governance, transactions, recovery journal, simulation, SPI version matching, descriptor decoding and dispatch must reach 100% on every metric. Inspect `coverage/lcov.info` for uncovered branches. These floors protect the current baseline as coverage grows. The website, hooks, and Studio need separate checks. Runtime installations require no development dependencies.
 
 ### Architecture checks
 
@@ -94,6 +94,8 @@ npm run dev:codex -- --clean-plugin
 At any time inside an active session, call `rules_status` (or `node scripts/rulebook.mjs status`) and check `pluginRoot` to confirm your local checkout is executing rather than a cached install.
 
 ## Built-In Zero-Drop Plugin & Studio Hot-Reload (`lib/hot-reload.mjs`)
+
+The dashboard watch bus reads local hub paths directly from registration settings. It avoids opening hub manifests or running Git to discover watch roots. A new long poll can read the latest revision while existing listeners still receive their pending update. Closing the bus releases watchers and resolves outstanding waits immediately with `changed: false`.
 
 Both `node scripts/rulebook.mjs mcp` and `node scripts/rulebook.mjs dashboard` run under Rulebook's built-in zero-dependency hot-reload supervisor by default (disable anytime with `--no-hot-reload` or `RULEBOOK_NO_HOT_RELOAD=1`):
 

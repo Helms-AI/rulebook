@@ -104,6 +104,7 @@ export interface SourceDocument {
   description?:JsonValue;
   version?:JsonValue;
   initialized?:JsonValue;
+  initializedAt?:JsonValue;
   synthesized?:JsonValue;
   defaultPacks?:JsonValue;
   requiredPacks?:JsonValue;

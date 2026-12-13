@@ -14,7 +14,7 @@ const imports=new Map<string,Set<string>>();
 const failures=new Set<string>();
 const leaves=new Set(['harness-registry','adapters','frontmatter','journal','globs','transaction',
   'spi-dispatch','simulation','governance','config','config-decode','spi-directory','spi-discovery',
-  'spi-version','spi-decode','spi-registration','policy','transports/bridge','transports/provider-decode','transports/snapshot']);
+  'hub-decode','hub-manifest','hub-packs','watcher','spi-version','spi-decode','spi-registration','policy','transports/bridge','transports/provider-decode','transports/snapshot']);
 const coordinators=new Set(['compiler','dashboard','mcp','hub']);
 function label(file:string):string {
   return relative(resolve('lib'),file).split(sep).join('/').replace(/\.m(js|ts)$/,'');

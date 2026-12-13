@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:05:00Z"
-stale_after: "2027-06-11T23:05:00Z"
+  at: "2026-12-13T23:20:00Z"
+stale_after: "2027-06-11T23:20:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -94,6 +94,10 @@ When `hub_browse`, `hub_store`, `hub_subscribe`, `hub_extend`, or `hub_sync` res
 3. **Global hub registry** in `~/.config/rulebook/config.json` under `hubs.<name>.path` (honoring `RULEBOOK_HOME` / `XDG_CONFIG_HOME`).
 4. **Relative `path`** declared on the hub entry in `.rules/config.json` or parent `extends` (only non-absolute paths).
 5. **Cloneless Remote Stream (`lib/transports/`)** — streams `rulebook-hub.json`, `packs/*.json`, `rules/**/*.md`, and `policies/*.json` directly into memory (`sourceType: "stream"`) with **zero `git clone`** on disk across 8 remote schemes (`github`, `gist`, `gitlab`, `ssh`, `gdrive`, `s3`, `r2`, `https`), falling back to `~/.config/rulebook/cache/<hub>` only for `file://` or explicit `--transport git` remotes.
+
+## Shared hub decoding
+
+Local and streamed hubs use the same parser for pack documents and parent selection. Local names retain suffixes such as `.git`, while streaming uses transport naming conventions. Rewriting a local manifest retains parent transport hints and distinguishes explicit empty pack lists from omitted selections.
 
 ## Pack resolution and pull recovery
 

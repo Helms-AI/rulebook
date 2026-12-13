@@ -2,6 +2,9 @@
 
 ## 2026-12-13
 
+- Shared [hub decoding](workflows/hub-and-packs.md#shared-hub-decoding) between local and streamed sources and preserved transport hints during manifest updates.
+- Typed the [dashboard watch bus](workflows/local-development.md), kept pending updates visible to existing listeners and removed Git from watch discovery.
+
 - Added [legacy migration recovery](workflows/global-and-migration.md#legacy-migration-recovery), added hub pack mutation testing, required full migrator coverage and raised the [runtime coverage minimums](workflows/local-development.md).
 
 - Added [backup verification](workflows/global-and-migration.md#backup-verification) before restore and recovery tests for interrupted binary writes.
