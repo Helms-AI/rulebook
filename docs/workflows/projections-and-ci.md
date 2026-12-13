@@ -6,13 +6,19 @@ status: stable
 tags: [architecture, projections, budgets, audit, ci, pre-commit]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T05:52:47Z"
-stale_after: "2027-06-11T05:52:47Z"
+  at: "2026-12-13T19:13:00Z"
+stale_after: "2027-06-11T19:13:00Z"
 ---
 
 # Projections, Budgets & CI
 
 Rulebook compiles `.rules/` into native files for every enabled harness without double-loading, tracks owned files in `.rules/.manifest.json`, and enforces each provider's hard limits during `sync` and `audit`.
+
+## Applying a change
+
+Project and global projection sync compare planned file content with the last read before replacement. Each replacement is staged on the destination filesystem, renamed into place and verified. Synchronized rule edits and removals join the same batch as projections and the manifest. A caught write or verification failure triggers reverse-order restoration. If a changed file no longer matches the value written by Rulebook, recovery leaves it alone and reports an incomplete rollback.
+
+Each batch covers one scope. Hub downloads, configuration initialization and other operations outside that batch have separate lifecycles. Recovery uses in-memory copies and cannot survive termination of the process. After an interruption, inspect `sync --check` and review any hand edits before rerunning sync.
 
 ## Ownership Safety & Pruning
 
@@ -51,7 +57,7 @@ In `.rules/config.json` (and global `global.*` config):
 | Config Key | Default | Provider & Meaning | Audit Behavior |
 | :--- | :--- | :--- | :--- |
 | `agentsMdMaxBytes` | `24000` (24 KB) | Antigravity per-file truncation cap on `AGENTS.md` | Warning at `> 85%` (`20,400` B); Error above `24,000` B |
-| `codexCombinedMaxBytes` | `32768` (32 KiB) | Codex combined `project_doc_max_bytes` across root + nested `AGENTS.md` / `AGENTS.override.md` | Error above `32,768` B (project) / Warning (global) |
+| `codexCombinedMaxBytes` | `32768` (32 KiB) | Codex combined `project_doc_max_bytes` on the largest root-to-directory chain, selecting one of `AGENTS.md` / `AGENTS.override.md` | Error above `32,768` B (project) / Warning (global) |
 | `claudeRecommendedLines` | `200` lines | Claude Code recommended root instruction file length | Warning above `200` lines |
 | `antigravityRuleMaxBytes` | `24000` (24 KB) | Antigravity per-file truncation cap on every `.agents/rules/*.md` file | Error above `24,000` B |
 | `antigravityAlwaysMaxTokens` | `20000` tokens | Antigravity aggregate always-on token cap (estimated as `Math.ceil(bytes / 4)`) | Warning above `20,000` tokens |

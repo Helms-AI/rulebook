@@ -51,7 +51,7 @@
     {
       "kind": "skill",
       "name": "rulebook-sync",
-      "summary": "Compile rules, check drift and pull hub updates. Plugin authors can use claudeShim to import AGENTS.md from a Claude project rule."
+      "summary": "Compile rules, check drift and verify file replacements. Failed writes trigger rollback within the current scope. Plugin authors can use claudeShim to import AGENTS.md from a Claude project rule."
     },
     {
       "kind": "skill",

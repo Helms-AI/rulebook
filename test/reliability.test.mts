@@ -168,3 +168,20 @@ test('lifecycle metadata survives edits and offline checks enforce relationships
   assert.equal(offline.status, 1);
   assert.match(offline.stderr, /missing required rule/);
 });
+
+test('a late filesystem failure reverts the canonical file and earlier projections', t => {
+  const { root, run, reject } = project(t);
+  run('init', '--harnesses', 'claude,antigravity,codex');
+  const manifest = join(root, '.rules/.manifest.json');
+  const original = readFileSync(manifest);
+  const instructions = readFileSync(join(root, 'AGENTS.md'));
+  const blocked = join(root, '.claude/rules');
+  mkdirSync(join(root, '.claude'), { recursive: true });
+  writeFileSync(blocked, 'handwritten');
+  assert.match(reject('upsert', 'sample', '--mode', 'glob', '--path', '*.ts', '--body', 'Example'), /EEXIST|ENOTDIR/);
+  assert.equal(existsSync(join(root, '.rules/sample.md')), false);
+  assert.equal(existsSync(join(root, '.agents/rules/sample.md')), false);
+  assert.deepEqual(readFileSync(join(root, 'AGENTS.md')), instructions);
+  assert.deepEqual(readFileSync(manifest), original);
+  assert.equal(readFileSync(blocked, 'utf8'), 'handwritten');
+});

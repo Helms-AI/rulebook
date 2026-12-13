@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Added [verified file replacements](workflows/projections-and-ci.md#applying-a-change) with reverse-order recovery for failed project, global and standalone synchronization.
 - Added [rule owners, review dates and relationship checks](reference/canonical-schema.md#lifecycle-and-relationships) to project, global and embedded synchronization.
 - Added read-only [rule simulation and hub impact reports](reference/cli-and-mcp.md#previewing-rule-changes) through CLI and MCP, with a [typed runtime build](workflows/local-development.md#typed-regression-tests) for vendoring.
 - Added [typed SPI dispatch](getting-started/overview.md#harness-spi-dispatch), isolated handler registration, and incremental UTF-8 accounting for context budgets.
