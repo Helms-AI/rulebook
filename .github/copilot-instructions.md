@@ -26,7 +26,7 @@ All code written across every repository and language (TypeScript, Python, Go, R
 
 ## Atomic Design (Frontend UI)
 - Structure all frontend/UI code into **Atoms** (token-driven primitives: buttons, badges, inputs, icons) -> **Molecules** (composed groups: form fields, search bars, metric cards) -> **Organisms** (domain sections: navbars, comparison grids, editors) -> **Templates** (page layout wireframes) -> **Pages** (route-bound views with state/data).
-- Reuse shared design tokens and component primitives (`@ryanhelms/tokens`, `@ryanhelms/ui` where applicable) rather than duplicating ad-hoc styles or monolithic page components.
+- Reuse shared design tokens and component primitives (`@helms-ai/tokens`, `@helms-ai/ui` where applicable) rather than duplicating ad-hoc styles or monolithic page components.
 
 # Git Worktrees & Post-Merge Cleanup
 
@@ -63,7 +63,7 @@ All repositories and agents MUST follow this worktree convention and cleanup lif
 
 # Canonical Documentation Standard (OKF 0.2)
 
-- Store all repository documentation as a conformant **OKF 0.2** bundle under `docs/` (validated in CI via `@ryanhelms/okf` and `@ryanhelms/docs/check`).
+- Store all repository documentation as a conformant **OKF 0.2** bundle under `docs/` (validated in CI via `@helms-ai/okf` and `@helms-ai/docs/check`).
 - **Never** create loose `<NAME>.md` documentation files at the repository root or in ad-hoc folders (`DESIGN.md`, `PROTOCOL.md`, `NOTES.md`, `design/*.md`, etc.).
 - **Exemptions that MUST stay in place (never removed or converted into `docs/`):**
   - Standard root files: `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`.
@@ -73,6 +73,8 @@ All repositories and agents MUST follow this worktree convention and cleanup lif
 - Whenever skills, commands, MCP tools, flags, or deployment config change, update the matching `docs/` concept and prepend a dated entry to `docs/log.md`.
 
 # Canonical Rulebook Discipline
+
+- For Forge-managed sites, use `forge-rules` to refresh the public `plugin-full` subscription and review lockfile and projection changes. For shared package examples in inherited rules, use the current equivalents `@helms-ai/tokens`, `@helms-ai/ui`, `@helms-ai/docs` and `@helms-ai/okf`. Include `@helms-ai/mcp-kit` in dependency checks where used.
 
 - Treat `.rules/` and subscribed hub rules in `.rules/hub/` as the single source of truth; never hand-edit generated projections (`AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, `.agents/rules/`).
 - When a rule change applies across repositories, update `ryanhelms/rulebook-global-hub` (or your organization's `rulebook-hub`) and run `rulebook hub sync` to refresh subscriptions. The standalone `node .rules/sync.mjs` compiles local projections only.
@@ -84,7 +86,7 @@ All repositories and agents MUST follow this worktree convention and cleanup lif
 - Every plugin site repository ships a tracked `.githooks/pre-commit` hook (activated via `git config core.hooksPath .githooks` / `npm run hooks:install`) running `scripts/check-docs-precommit.mjs` (chained cleanly with any existing repo pre-commit checks).
 - The pre-commit hook enforces four fast staged-aware gates before any commit lands:
   1. **Rulebook projection drift**: runs `.rules/sync.mjs --check` whenever `.rules/` or generated rule projections are staged.
-  2. **OKF 0.2 & loose-doc hygiene**: runs `@ryanhelms/docs/check` (`validate-deploy-config.mjs`) whenever `docs/`, `*.md`, `deploy.config.json`, or `plugin.site.json` are staged.
+  2. **OKF 0.2 & loose-doc hygiene**: runs the site’s `validate-deploy-config.mjs` (using `@helms-ai/docs/check` for Helms plugin sites) whenever `docs/`, `*.md`, `deploy.config.json`, or `plugin.site.json` are staged.
   3. **Staged code-to-docs parity**: when staged files modify public plugin surfaces (`src/`, `lib/`, `cmd/`, `internal/`, `mcp/`, `skills/`, `commands/`, `agents/`, `.claude-plugin/plugin.json`, `package.json`, `go.mod`, `vendor.json`) without any staged update under `docs/` or `plugin.site.json`, the hook blocks with a checklist of docs/metadata to review.
   4. **Version parity**: when `.claude-plugin/plugin.json` is staged, verifies `site/plugin.site.json` `version` matches it.
 - **Never bypass pre-commit checks with `git commit --no-verify`.** Update the affected docs/metadata and re-stage; for pure internal refactors or test-only changes that genuinely have zero documentation impact, acknowledge explicitly via `DOCS_SYNC_OK=1 git commit ...`.

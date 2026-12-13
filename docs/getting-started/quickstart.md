@@ -6,8 +6,8 @@ status: stable
 tags: [quickstart, install, init, sync, audit]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:55:00Z"
-stale_after: "2027-06-11T23:55:00Z"
+  at: "2026-12-13T22:08:00Z"
+stale_after: "2027-06-13T22:08:00Z"
 ---
 
 # Quickstart
@@ -42,7 +42,7 @@ codex plugin marketplace add https://github.com/Helms-AI/marketplace
 
 ### Google Antigravity
 
-Copy `plugins/rulebook` from `Helms-AI/marketplace` (or clone `ryanhelms/rulebook`) into `~/.gemini/config/plugins/rulebook`, or register the checkout in `.agents/plugins.json`. Native `.antigravity-plugin/plugin.json` and `mcp_config.json` manifests are shipped at the plugin root.
+Copy `plugins/rulebook` from `Helms-AI/marketplace` (or clone `Helms-AI/rulebook`) into `~/.gemini/config/plugins/rulebook`, or register the checkout in `.agents/plugins.json`. Native `.antigravity-plugin/plugin.json` and `mcp_config.json` manifests are shipped at the plugin root.
 
 ## 2. Initialize Project or Global Rules
 

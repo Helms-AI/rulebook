@@ -175,7 +175,7 @@ test('rulebook Mod registers its 4 slash commands, renders Pane & AbovePrompt ac
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   mock.store(on)
 
-  await $.session.start({ cwd: '/Users/me/GitHub/ryanhelms/rulebook', surface: 'terminal', isInteractive: true })
+  await $.session.start({ cwd: '/Users/me/GitHub/helms-ai/rulebook', surface: 'terminal', isInteractive: true })
   expect(registered).toEqual(['rulebook', 'rb-sync', 'rb-optimize', 'rb-dashboard'])
 
   const cmdOut = await $.command.run({ command: 'rulebook', args: '' } as never)

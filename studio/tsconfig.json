@@ -17,7 +17,7 @@
         "../site/node_modules/@modelcontextprotocol/ext-apps/dist/src/app.d.ts",
         "../../harness-spi/node_modules/@modelcontextprotocol/ext-apps/dist/src/app.d.ts",
         "../../worktrees/node_modules/@modelcontextprotocol/ext-apps/dist/src/app.d.ts",
-        "../../../../GitHub/ryanhelms/harness-spi/node_modules/@modelcontextprotocol/ext-apps/dist/src/app.d.ts",
+        "../../../../GitHub/helms-ai/harness-spi/node_modules/@modelcontextprotocol/ext-apps/dist/src/app.d.ts",
         "../../../../GitHub/ryanhelms/worktrees/node_modules/@modelcontextprotocol/ext-apps/dist/src/app.d.ts"
       ]
     }

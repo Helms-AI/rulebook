@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Updated GitHub links and setup examples for the repositories now owned by Helms-AI. The installed marketplace alias remains `ryanhelms`.
+
 - Updated [installation instructions](getting-started/quickstart.md) and [vendoring guidance](workflows/local-development.md#marketplace-vendoring-vendorjson) to use `Helms-AI/marketplace`. The install alias remains `ryanhelms`.
 
 - Verified [promotions](workflows/hub-and-packs.md#promotion-and-personal-exports) before removing local sources and typed hub writes.
@@ -82,7 +84,7 @@
 
 ## 2026-12-10
 
-- Released `0.3.0` with 1-to-many ordered hub subscriptions (`hubs[]` in project & global config v3), hub-to-hub inheritance (`rulebook-hub.json` v2 `extends` & `requiredPacks`), cross-hub pack extends (`<parent-hub>:<pack>`), origin-hub materialization with diamond deduplication and transitive remote caching, strict `locked: true` policy locks, `rules_explain` + `budgetByOrigin` provenance, explicit v1/v2-to-v3 `config migrate` / `rules_migrate_config`, 22 MCP tools, and dogfooded v3 `.rules/` migration on `ryanhelms/rulebook`.
+- Released `0.3.0` with 1-to-many ordered hub subscriptions (`hubs[]` in project & global config v3), hub-to-hub inheritance (`rulebook-hub.json` v2 `extends` & `requiredPacks`), cross-hub pack extends (`<parent-hub>:<pack>`), origin-hub materialization with diamond deduplication and transitive remote caching, strict `locked: true` policy locks, `rules_explain` + `budgetByOrigin` provenance, explicit v1/v2-to-v3 `config migrate` / `rules_migrate_config`, 22 MCP tools, and dogfooded v3 `.rules/` migration on `Helms-AI/rulebook`.
 - Migrated the repository from the original plugin hub to the plugin site hub with `plugin-full` and installed tracked `.githooks/pre-commit` docs-sync, OKF 0.2, version parity, and rulebook drift checks.
 - Completed deep code-to-docs audit across `lib/`, `scripts/rulebook.mjs`, `tools/dev.mjs`, `skills/`, `references/`, and `site/plugin.site.json`, fixing CLI syntax (`--hub`), `hub` config field names (`include`/`exclude`), `docs_read` parameters (`uri`/`provider`/`topic`), and updating all hub examples to match the site subscription.
 - Added three new OKF 0.2 concepts — [Canonical Schema & Frontmatter](reference/canonical-schema.md), [Global Scope & Brownfield Migration](workflows/global-and-migration.md), and [Local Development & Zero-Install Testing](workflows/local-development.md) — with bidirectional relative cross-links across all 8 concepts.
