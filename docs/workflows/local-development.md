@@ -6,8 +6,8 @@ status: stable
 tags: [development, testing, mcp, hot-reload, packaging, pre-commit, hooks, website]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:40:00Z"
-stale_after: "2027-06-11T23:40:00Z"
+  at: "2026-12-13T23:55:00Z"
+stale_after: "2027-06-11T23:55:00Z"
 ---
 
 # Local Development & Zero-Install Testing
@@ -148,7 +148,7 @@ The existing documentation hook then runs four checks:
 
 ## Marketplace Vendoring (`vendor.json`)
 
-Whenever the version in `.claude-plugin/plugin.json` changes on `main`, `.github/workflows/vendor.yml` triggers vendoring into `ryanhelms/marketplace` (`plugins/rulebook/`). Only runtime paths listed in `vendor.json` `output[]` are shipped (`.claude-plugin`, `.codex-plugin`, `.antigravity-plugin`, `.mcp.json`, `mcp_config.json`, `lib`, `references`, `scripts`, `skills`, `package.json`, `README.md`, `LICENSE`) — excluding `test/`, `tools/`, `site/`, `.rules/`, and `.agents/`.
+Whenever the version in `.claude-plugin/plugin.json` changes on `main`, `.github/workflows/vendor.yml` triggers vendoring into `Helms-AI/marketplace` (`plugins/rulebook/`). Only runtime paths listed in `vendor.json` `output[]` are shipped (`.claude-plugin`, `.codex-plugin`, `.antigravity-plugin`, `.mcp.json`, `mcp_config.json`, `lib`, `references`, `scripts`, `skills`, `package.json`, `README.md`, `LICENSE`) — excluding `test/`, `tools/`, `site/`, `.rules/`, and `.agents/`.
 
 ## Related Documentation
 

@@ -6,8 +6,8 @@ status: stable
 tags: [quickstart, install, init, sync, audit]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T20:35:00Z"
-stale_after: "2027-06-11T20:35:00Z"
+  at: "2026-12-13T23:55:00Z"
+stale_after: "2027-06-11T23:55:00Z"
 ---
 
 # Quickstart
@@ -16,31 +16,33 @@ Rulebook requires **Node.js `>=22`** (standalone `.rules/sync.mjs` runs on Node 
 
 ## 1. Install the Plugin
 
+The GitHub repository is [Helms-AI/marketplace](https://github.com/Helms-AI/marketplace). Use its catalog alias `ryanhelms` when selecting `rulebook@ryanhelms`.
+
 ### Claude Code
 
 Inside a Claude Code session:
 
 ```bash
-/plugin install rulebook --marketplace ryanhelms/marketplace
+/plugin install rulebook --marketplace Helms-AI/marketplace
 ```
 
 Or via the CLI:
 
 ```bash
-claude plugin marketplace add ryanhelms/marketplace
+claude plugin marketplace add Helms-AI/marketplace
 claude plugin install rulebook@ryanhelms
 ```
 
 ### OpenAI Codex
 
 ```bash
-codex plugin marketplace add https://github.com/ryanhelms/marketplace
+codex plugin marketplace add https://github.com/Helms-AI/marketplace
 # Then enable rulebook@ryanhelms via /plugins
 ```
 
 ### Google Antigravity
 
-Copy `plugins/rulebook` from `ryanhelms/marketplace` (or clone `ryanhelms/rulebook`) into `~/.gemini/config/plugins/rulebook`, or register the checkout in `.agents/plugins.json`. Native `.antigravity-plugin/plugin.json` and `mcp_config.json` manifests are shipped at the plugin root.
+Copy `plugins/rulebook` from `Helms-AI/marketplace` (or clone `ryanhelms/rulebook`) into `~/.gemini/config/plugins/rulebook`, or register the checkout in `.agents/plugins.json`. Native `.antigravity-plugin/plugin.json` and `mcp_config.json` manifests are shipped at the plugin root.
 
 ## 2. Initialize Project or Global Rules
 

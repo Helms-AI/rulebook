@@ -1,5 +1,5 @@
 {
-  "$comment": "Vendored into ryanhelms/marketplace; test/ and studio/ source are excluded from the runtime bundle.",
+  "$comment": "Vendored into Helms-AI/marketplace; test/ and studio/ source are excluded from the runtime bundle.",
   "enabled": true,
   "build": "npm run build:runtime",
   "test": "npm test",

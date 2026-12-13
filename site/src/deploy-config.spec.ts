@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { configureDeploy, renderDependabotConfig, type RulebookSubscription } from '../scripts/configure-deploy.mjs';
 import deploy from '../deploy.config.json';
+import site from '../plugin.site.json';
 import project from '../../.rules/config.json';
 import lock from '../../.rules/hub-lock.json';
 import projections from '../../.rules/.manifest.json';
@@ -44,11 +45,25 @@ describe('Local deployment configuration and validation', () => {
     }
   });
 
+  it('uses the organization marketplace while keeping the published catalog alias', () => {
+    const catalog = { marketplace: 'Helms-AI/marketplace', marketplaceAlias: 'ryanhelms' };
+    expect(deploy).toMatchObject(catalog);
+    expect(site).toMatchObject(catalog);
+    expect(site.harnesses).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'claude', command: `/plugin install rulebook --marketplace ${catalog.marketplace}` }),
+      expect.objectContaining({ id: 'codex', command: `codex plugin marketplace add https://github.com/${catalog.marketplace}` }),
+    ]));
+  });
+
   it('defaults new sites to the public subscription and preserves explicit pack choices', () => {
     const siteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-rulebook-'));
     try {
       const options = { siteDir, pluginName: 'demo', repository: 'https://github.com/Helms-AI/demo', dryRun: true };
-      expect(configureDeploy(options).config.rulebook).toEqual(subscription);
+      expect(configureDeploy(options).config).toMatchObject({
+        rulebook: subscription,
+        marketplace: 'Helms-AI/marketplace',
+        marketplaceAlias: 'ryanhelms',
+      });
       const custom = { ...subscription, packs: ['base'], checkInCi: false };
       fs.writeFileSync(path.join(siteDir, 'deploy.config.json'), JSON.stringify({ rulebook: custom }));
       expect(configureDeploy(options).config.rulebook).toEqual(custom);
@@ -70,7 +85,7 @@ describe('Local deployment configuration and validation', () => {
             configured: false,
             pluginName: '__PLUGIN_NAME__',
             repository: 'https://github.com/ryanhelms/__PLUGIN_NAME__',
-            marketplace: 'ryanhelms/marketplace',
+            marketplace: 'Helms-AI/marketplace',
             cloudflare: { workerName: '__WORKER_NAME__', customDomain: '' },
           },
           null,

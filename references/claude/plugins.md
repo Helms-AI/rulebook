@@ -52,7 +52,7 @@ sources:
 - Relative symlinks inside the plugin root are preserved in `~/.claude/plugins/cache/`.
 - Symlinks targeting elsewhere in the same marketplace are dereferenced (copied).
 - Symlinks targeting outside the marketplace are skipped for security.
-- Validate with `claude plugin validate --strict <plugin-dir>` (note: in `ryanhelms/marketplace`, vendored/marketplace plugins omit `version` in shipped `.claude-plugin/plugin.json` so `claude plugin update` follows commits).
+- Validate with `claude plugin validate --strict <plugin-dir>` (note: in `Helms-AI/marketplace`, vendored/marketplace plugins omit `version` in shipped `.claude-plugin/plugin.json` so `claude plugin update` follows commits).
 
 ## Local Development & Zero-Install Debugging
 

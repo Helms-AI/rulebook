@@ -49,7 +49,7 @@
     {
       "path": "vendor.json",
       "owner": "shared",
-      "sha256": "045a98be7658ebbfa8c2d85dac5915f76ed27cf75a1214a494ecc49086c0fd0a"
+      "sha256": "e131648df33c49061cb91b73a7232973d57183a9a5efecc8fca638a1ef3e8577"
     },
     {
       "path": "scripts/check-lifecycle.mts",
@@ -94,12 +94,12 @@
     {
       "path": "site/deploy.config.json",
       "owner": "shared",
-      "sha256": "8ceb0f38fbc8fa7366282fd03381e4857eb5344d05491c5790ad17361c251415"
+      "sha256": "6ed474a2ab1f1ef53a0ebf3fc1489179620cfdb42d5283a71fd99d212cd92432"
     },
     {
       "path": "site/plugin.site.json",
       "owner": "shared",
-      "sha256": "41ed9ae358374d33a8ef743d3e9118615554e0d25a05409bfacd0e6dbda9622a"
+      "sha256": "4855dcdfce2b9a56af301564364ba06916b11583a50836e4b902be14b0c5b3a0"
     },
     {
       "path": "docs/index.md",
@@ -129,7 +129,7 @@
     {
       "path": "site/scripts/configure-deploy.mjs",
       "owner": "template",
-      "sha256": "5e89895072d2afc11d016d10fb8cd54f7bf27ad6316a3b1b68fb17c9e6cfa536"
+      "sha256": "242d8d47ae254e4a435961b8f310628db355e04fbd127b513642b6a866bfb14c"
     },
     {
       "path": "site/scripts/sync-ryanhelms-deps.mjs",
