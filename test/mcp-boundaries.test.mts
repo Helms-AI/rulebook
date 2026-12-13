@@ -229,3 +229,37 @@ test('global MCP previews, missing hubs and invalid drafts return actionable res
   await invoke(f,'hub_subscribe',{...global,action:'reorder',order:['team']});
   await invoke(f,'hub_subscribe',{...global,action:'unsubscribe',hub_name:'team'});
 });
+
+import {writeFileSync} from 'node:fs';
+import {saveGlobalConfig,saveProjectConfig} from '../lib/config.mjs';
+import {formatDashboardSummaryText} from '../lib/dashboard.mjs';
+
+test('dashboard relates inherited packs and include subscriptions despite invalid neighbors',t=>{
+  const f=setup(t);
+  const {env,defaultCwd,hub}=f;
+  const parent=join(hub,'GitHub','example','parent');
+  const child=join(hub,'child');
+  const broken=join(hub,'broken');
+  mkdirSync(broken,{recursive:true});
+  for(const [dir,name] of [[parent,'parent'],[child,'child']] as const){
+    for(const sub of ['rules','policies','packs'])mkdirSync(join(dir,sub),{recursive:true});
+    writeFileSync(join(dir,'rulebook-hub.json'),JSON.stringify({name,version:2,defaultPacks:['base'],
+      extends:name==='child'?[{name:'parent',path:parent,packs:['base']}]:[]}));
+    writeFileSync(join(dir,'packs/base.json'),JSON.stringify({name:'base',extends:name==='child'?['parent:base']:[],rules:['sample.md']}));
+    writeFileSync(join(dir,'rules/sample.md'),name==='child'?'---\nmode: glob\npaths: ["src/**"]\n---\nScoped':'Legacy');
+    writeFileSync(join(dir,'policies/invalid.json'),'{');
+  }
+  const hubs=[{name:'parent',include:['sample.md']},{name:'child'},{name:'broken',enabled:false}];
+  saveGlobalConfig({global:{installed:true,hubs},hubs:{parent:{path:parent},child:{path:child,remote:'gitlab:group/child'},broken:{path:broken}}},env);
+  saveProjectConfig(defaultCwd,{hubs});
+  const snap=buildRulebookDashboardSnapshot(f);
+  assert.equal(snap.hubs.find(h=>h.name==='parent')?.org,'example');
+  assert.equal(snap.hubs.find(h=>h.name==='child')?.org,'group');
+  assert.equal(snap.hubs.find(h=>h.name==='broken')?.ok,false);
+  const edges=snap.graph.edges;
+  assert.ok(edges.some(e=>e.kind==='pack-extends' && e.from==='pack:parent:base'));
+  assert.ok(edges.some(e=>e.kind==='hub-extends' && e.label==='base'));
+  assert.ok(edges.some(e=>e.kind==='subscribes' && e.label==='1 includes'));
+  assert.ok(edges.some(e=>e.kind==='subscribes' && e.label==='default'));
+  assert.match(formatDashboardSummaryText(snap,{dashboardUrl:'http://localhost/'}),/Local Browser URL/);
+});

@@ -65,3 +65,27 @@ test('collect checks the current plan without registering the workspace or retur
   assert.match(collect(),/project\(drift\).*Second/s);
   assert.equal(existsSync(globalRegistryPath(env)),false);
 });
+
+import {upsertGlobalRule} from '../lib/global.mjs';
+
+test('context collection filters global rules, labels locked rules and detects drift',t=>{
+  const home=mkdtempSync(join(tmpdir(),'spi-global-'));
+  t.after(()=>rmSync(home,{recursive:true,force:true}));
+  const env={HOME:home,RULEBOOK_HOME:join(home,'config'),HARNESS_SPI_HOME:join(home,'spi')};
+  saveGlobalConfig({global:{installed:true}},env);
+  const collect=(harness:string,maxTokens=500):string[]=>{
+    const reply=dispatchSpiRequest({contract:'context-provider@1',op:'collect',params:{harness,maxTokens}},{env});
+    assert.ok(reply.ok && 'items' in reply.result,JSON.stringify(reply));
+    return reply.result.items.map(item=>item.markdown);
+  };
+  const options={env,name:'shared',description:'Shared rule',mode:'always',locked:true,harnesses:['codex'],body:'Shared'};
+  assert.ok(upsertGlobalRule({...options,sync:false}).ok);
+  assert.deepEqual(collect('claude'),[]);
+  assert.match(collect('codex').join(''),/global\(drift\).*always, locked/s);
+  assert.ok(upsertGlobalRule(options).ok);
+  assert.match(collect(' ').join(''),/global\(in-sync\)/);
+  for(const limit of [1,2,8,9,10]){
+    const [text]=collect('codex',limit);
+    assert.ok(text && Buffer.byteLength(text)<=4*limit && !text.includes('�'));
+  }
+});

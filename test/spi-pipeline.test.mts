@@ -177,3 +177,22 @@ test('guard execution reports process failures, invalid decisions and alternate 
   assert.match(broken.verdict.reason??'',/offline/);
   assert.equal(evaluate({providers:{features:['evaluate-command'],invoke(){return {decision:'deny',reason:'fixed'};}}}).verdict.reason,'fixed');
 });
+
+test('provider errors distinguish missing executable from malformed protocol output',t=>{
+  const env={HARNESS_SPI_HOME:workspace(t)};
+  const folder=join(spiContractDir(POLICY_GUARD_CONTRACT,env),'providers');
+  mkdirSync(folder,{recursive:true});
+  for(const [code,exec] of [
+    ['UNAVAILABLE',{command:join(folder,'absent'),timeoutMs:0}],
+    ['SCHEMA_MISMATCH',{command:process.execPath,args:['-e','console.log("not json")']}],
+  ] as const){
+    writeFileSync(join(folder,'worker.json'),JSON.stringify({id:'worker',contract:POLICY_GUARD_CONTRACT,transport:'exec',exec}),{mode:0o600});
+    const first=evaluate({env,includeLocalFallback:false}).stages[0];
+    assert.ok(first && !first.ok);
+    assert.equal(first.error.code,code);
+  }
+  const asyncResult=evaluate({providers:{invoke:()=>Object.assign(Promise.resolve(),{decision:'allow'})}});
+  const stage=asyncResult.stages[0];
+  assert.ok(stage && !stage.ok);
+  assert.match(stage.error.message,/async Promise/);
+});

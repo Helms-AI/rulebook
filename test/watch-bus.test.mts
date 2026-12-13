@@ -67,3 +67,49 @@ test('watch discovery reads registered paths even with an unreadable hub manifes
   assert.equal(accepts('/.git','index'),false);
   assert.equal(specs.filter(s=>s.label.startsWith('hub:team')).length,6);
 });
+
+import fs from 'node:fs';
+import {EventEmitter} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+
+test('watchers ignore temporary files, recover from snapshot errors and deduplicate content',async t=>{
+  const options=setup(t);
+  const home=options.env.RULEBOOK_HOME;
+  mkdirSync(home);
+  mkdirSync(join(options.defaultCwd,'.gemini/config'),{recursive:true});
+  const spec=collectUiWatchSpecs(options).find(s=>s.label==='antigravity-global');
+  assert.ok(spec?.filter);
+  for(const name of ['AGENTS.md','rules','plugins.json']) assert.ok(spec.filter(name));
+  assert.equal(spec.filter('other'),false);
+  type Hit=(event:string,name:string|null)=>void;
+  const events:Hit[]=[];
+  t.mock.method(fs,'watch',(dir:string,_settings:object,hit:Hit)=>{
+    if(dir===fs.realpathSync(home))events.push(hit);
+    return Object.assign(new EventEmitter(),{unref(){},close(){}});
+  });
+  let reads=0;
+  const bus=createRulebookWatchBus({...options,buildSnapshot:()=>{
+    if(++reads<3)throw new Error('transient');
+    return {rules:['abc']};
+  }});
+  t.after(()=>bus.close());
+  const seen:string[]=[];
+  bus.subscribe(e=>seen.push(e.changedFile));
+  const hit=events[0];
+  assert.ok(hit);
+  for(const name of ['a.swp','a.swo','f~','.#abc','x.tmp-103-abc','backups/a','logs/a','objects/a','dist/a','node_modules/a','.wrangler/a'])hit('change',name);
+  await delay(30);
+  assert.equal(reads,1);
+  hit('change',null);
+  await delay(30);
+  assert.equal(reads,2);
+  bus.notifyManualMutation('');
+  await delay(30);
+  hit('change','another.md');
+  await delay(30);
+  assert.equal(reads,4);
+  assert.deepEqual(seen,['rulebook']);
+  bus.close();
+  hit('change','late.md');
+  assert.equal(bus.getWatchedDirCount(),0);
+});

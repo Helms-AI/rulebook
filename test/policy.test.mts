@@ -115,3 +115,50 @@ test('removing a policy leaves pre-existing duplicate permissions untouched',()=
   assert.ok(removed.ok && !removed.skipWrite);
   assert.deepEqual(JSON.parse(removed.content),original);
 });
+
+test('shell parsing respects quotes, empty segments, wrapper flags and recursion limits',()=>{
+  for(const input of ['', '   ', [], '""', '&& ;']) assert.deepEqual(splitCompoundShellCommands(input),[]);
+  assert.deepEqual(splitCompoundShellCommands(['']),[['']]);
+  assert.deepEqual(splitCompoundShellCommands(['bash']),[['bash']]);
+  assert.deepEqual(splitCompoundShellCommands(['sh','-x','a && b']),[['sh','-x','a && b']]);
+  assert.deepEqual(splitCompoundShellCommands('zsh -lc "one && two" ; dash -x three'),[['one'],['two'],['dash','-x','three']]);
+  assert.deepEqual(splitCompoundShellCommands('sh -c "a && b"',5),[['sh','-c','a && b']]);
+  assert.deepEqual(splitCompoundShellCommands([],5),[]);
+});
+
+test('Starlark defaults are inspectable before validation',()=>{
+  const parsed=parseStarlarkPolicy("prefix_rule(pattern=True) network_rule(justification='ask\\!') host_executable()");
+  assert.deepEqual(parsed.rules,[
+    {kind:'command',pattern:[],decision:'allow'},
+    {kind:'network',host:'',protocol:'any',decision:'prompt',justification:'ask!'},
+    {kind:'host_executable',name:'',paths:[]},
+  ]);
+  assert.equal(validatePolicyDocument({id:'invalid',rules:parsed.rules}).ok,false);
+});
+
+test('policy evaluation falls back by rule kind and skips empty targets',()=>{
+  const policy:Policy={id:'defaults',rules:[
+    {kind:'command',pattern:[]},{kind:'command',pattern:['tool']},
+    {kind:'network',host:''},{kind:'network',host:'*',decision:'invalid'},
+    {kind:'file_write',paths:['','README.md'],decision:'invalid'},
+  ]};
+  assert.equal(evaluateCommandAgainstPolicies('tool',[policy]).decision,'allow');
+  assert.equal(evaluateNetworkAgainstPolicies('host',[{id:'default',rules:[{kind:'network',host:'*'}]}]).decision,'allow');
+  assert.equal(evaluateNetworkAgainstPolicies('',[policy]).matched,false);
+  assert.equal(evaluateNetworkAgainstPolicies('example.org',[policy]).decision,'prompt');
+  assert.equal(evaluateFileWriteAgainstPolicies('README.md',[policy]).decision,'prompt');
+  assert.equal(evaluateFileWriteAgainstPolicies('',[policy]).matches[0]?.policyId,'rulebook-file-write-clean');
+});
+
+test('static prefixes respect exclusions and the expansion limit',()=>{
+  const variants=Array.from({length:16},(_,i)=>String(i));
+  const rules:Policy['rules']=[
+    {kind:'command',pattern:['tool','*','extra'],decision:'prompt'},
+    {kind:'command',pattern:['limited'],not_match:['limited write'],decision:'allow'},
+    {kind:'command',pattern:['large',[...variants,'overflow']],decision:'allow'},
+    {kind:'command',pattern:['exact',variants],decision:'deny'},
+  ];
+  assert.deepEqual(computeClaudeSettingsPermissions([{id:'bounds',rules}]),{
+    allow:[],ask:['Bash(tool*)'],deny:variants.map(x=>'Bash(exact '+x+'*)').sort(),
+  });
+});

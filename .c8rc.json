@@ -4,7 +4,7 @@
   "lines": 96,
   "statements": 96,
   "functions": 99,
-  "branches": 86,
+  "branches": 95,
   "include": ["lib/**/*.mjs", "lib/**/*.mts", "scripts/**/*.mjs", "scripts/**/*.mts"],
   "exclude": ["lib/compiled/**", "**/*.d.mts"],
   "extension": [".mjs", ".mts"],

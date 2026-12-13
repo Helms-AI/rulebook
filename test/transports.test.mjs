@@ -18,6 +18,7 @@ import {
   streamHubSnapshot,
 } from '../lib/transports/index.mjs';
 import {
+  configureHubInheritance,
   exportGlobalToHub,
   initHub,
   listHubCatalog,
@@ -672,6 +673,34 @@ test('All 7 cloneless streaming transports (GitHub, Gist, GitLab, SSH, GDrive, S
     assert.equal(storedPol.ok, true);
     assert.equal(storedPol.streamedWrite, true);
 
+    const team = 'github:acme/team-hub';
+    const promoteRule = {fromRepoRoot:repoA,fromRepoRule:'promote.md',linkLocal:true,env};
+    const source = path.join(repoA,'.rules','promote.md');
+    fs.writeFileSync(source,'---\nmode: always\n---\nKeep builds reproducible.\n');
+    assert.equal(storeHubRule(team,{...promoteRule,dryRun:true}).action,'create');
+    assert.ok(fs.existsSync(source));
+    const promoted = storeHubRule(team,promoteRule);
+    assert.ok(promoted.linkedLocal?.ok,JSON.stringify(promoted));
+    assert.equal(fs.existsSync(source),false);
+    assert.match(fs.readFileSync(path.join(repoA,'.rules/hub/streamed-team-hub/promote.md'),'utf8'),/reproducible/);
+    const revised = {name:'promote.md',mode:'always',body:'Keep builds reproducible and tested.',env};
+    assert.equal(storeHubRule(team,{...revised,dryRun:true}).action,'update');
+    assert.equal(storeHubRule(team,revised).action,'updated');
+
+    const guard = {id:'local-check',rules:[{kind:'command',pattern:['format'],decision:'prompt'}]};
+    assert.ok(upsertPolicy({...guard,scope:'project',repoRoot:repoA,env}).ok);
+    const promotePolicy = {fromRepoRoot:repoA,fromPolicyId:guard.id,fromScope:'project',linkLocal:true,pack:'base',env};
+    assert.equal(storeHubPolicy(team,{...promotePolicy,dryRun:true}).action,'create');
+    const linked = storeHubPolicy(team,promotePolicy);
+    assert.ok(linked.linkedLocal?.ok,JSON.stringify(linked));
+    assert.equal(fs.existsSync(path.join(repoA,'.rules/policies/local-check.json')),false);
+    assert.ok(loadEffectivePolicies({repoRoot:repoA,env}).policies.some(p=>p.id===guard.id && p.fromHub));
+    assert.equal(storeHubPolicy(team,{...guard,dryRun:true,env}).action,'update');
+    assert.equal(storeHubPolicy(team,{...guard,env}).action,'updated');
+
+    const inherited = configureHubInheritance(team,{action:'set-required-packs',requiredPacks:['base','base'],env});
+    assert.ok(inherited.ok && inherited.streamedWrite);
+    assert.deepEqual(inherited.manifest.requiredPacks,['base']);
     const refreshedPull = pullHubRules({ repoRoot: repoA, scope: 'project', fetch: true, env });
     assert.equal(refreshedPull.ok, true);
     assert.ok(fs.readFileSync(path.join(repoA, 'AGENTS.md'), 'utf8').includes('Prefer Web-standard Fetch handlers.'));
@@ -699,6 +728,13 @@ test('All 7 cloneless streaming transports (GitHub, Gist, GitLab, SSH, GDrive, S
       true,
     );
 
+    const preview = exportGlobalToHub('github:ryan/personal-cloud-rules',{env,dryRun:true,pack:''});
+    assert.equal(preview.transport,'github');
+    assert.equal(preview.plannedPolicyCount,1);
+    const copy = exportGlobalToHub('github:ryan/personal-cloud-rules',{env,linkGlobal:false,includePolicies:false});
+    assert.ok(copy.ok,JSON.stringify(copy));
+    assert.equal(copy.linkedGlobal,null);
+    assert.deepEqual(copy.exportedPolicies,[]);
     const personalExport = exportGlobalToHub(null, {
       name: 'ryan-personal-cloud',
       remote: 'github:ryan/personal-cloud-rules',

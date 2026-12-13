@@ -164,3 +164,36 @@ test('registry excludes transient paths while retaining real projects in a tempo
   assert.equal(expandHomePath('~',{USERPROFILE:home}),home);
   assert.equal(expandHomePath('~',{}),os.homedir());
 });
+
+import {isHubDirectory} from '../lib/registry.mjs';
+test('registry ignores malformed maps and handles unreadable or disappearing scan entries',t=>{
+  const root=temp(t);
+  const env={HOME:root,RULEBOOK_HOME:join(root,'home')};
+  fs.mkdirSync(env.RULEBOOK_HOME);
+  const file=globalRegistryPath(env);
+  fs.writeFileSync(file,'{"hubs":[],"workspaces":false}');
+  assert.deepEqual(loadMachineRegistry(env).hubs,{});
+  assert.deepEqual(discoverRulebookReposInDirectory(file,{env}),{projects:[],hubs:[]});
+  assert.equal(isHubDirectory(''),false);
+  assert.equal(findNearestHubRoot(''),null);
+  const scan=join(root,'scan');
+  fs.mkdirSync(scan);
+  for(const operation of ['statSync','readdirSync'] as const){
+    const mocked=t.mock.method(fs,operation,()=>{throw new Error('disappeared');});
+    try {
+      assert.deepEqual(discoverRulebookReposInDirectory(scan,{env}),{projects:[],hubs:[]});
+    } finally {mocked.mock.restore();}
+  }
+});
+
+test('target resolution falls back to directory names for unreadable manifests',t=>{
+  const root=temp(t);
+  const env={HOME:root,RULEBOOK_HOME:join(root,'state')};
+  const hub=join(root,'team');
+  fs.mkdirSync(hub);
+  fs.writeFileSync(join(hub,'rulebook-hub.json'),'{');
+  for(const options of [{hubNames:[hub]},{repos:[hub]},{directories:[root]},{cwd:hub}]){
+    const targets=resolveOptimizationTargets({env,cwd:root,...options});
+    assert.ok(targets.hubs.some(h=>h.name==='team' && h.dir===hub));
+  }
+});

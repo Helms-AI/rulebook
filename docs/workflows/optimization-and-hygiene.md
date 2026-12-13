@@ -6,8 +6,8 @@ status: stable
 tags: [optimize, wizard, hygiene, registry, hubs, storage, policies, nudges]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T22:55:00Z"
-stale_after: "2027-06-11T22:55:00Z"
+  at: "2026-12-13T23:09:00Z"
+stale_after: "2027-06-11T23:09:00Z"
 ---
 
 # Optimization, Machine Registry & Lifecycle Nudges
@@ -70,6 +70,8 @@ Each domain returns a typed scorecard. Scores start at 100. Each error costs 18 
 | **Storage** | `optimize_rule_storage` / `optimize storage` | Backup snapshot retention pruning (`backups/` & `.rules/.backups/`, preserving newest snapshots), orphaned remote hub clones (`cache/`), untracked `rules/hub/` remnants, stale `.manifest.json` / drift, outdated embedded `.rules/sync.mjs`, `.rules/.gitignore` repair, v1/v2 → v3 config migration, unmanaged native files, and `config.harnesses` vs `harness-discovery@1` alignment | Confirming whether newly detected machine harnesses should be added to committed project `.rules/config.json` |
 | **Hubs** | `optimize_hubs` / `optimize hubs` | Pack names mistakenly placed in `include[]` instead of `packs[]` (auto-moved to `packs[]`), unknown pack/rule references with fuzzy hints, redundant `include[]` entries already covered by packs, upstream hub updates, pack duplicate/missing rule cleanup, orphan hub rules, and cross-repo shared local rules | Refactoring overlapping hubs with `hub_extend` inheritance (`extends`) and promoting duplicated local rules across ≥2 tracked repos via `hub_store` |
 | **Policies** | `optimize_policies` / `optimize policies` | Duplicate rule entries inside `policies/*.json`, project rules redundant with global policies, contradictory decisions on identical patterns, and shadowed/unreachable command prefix rules (where a shorter stricter prefix always wins) | Graduating imperative CLI prohibitions in Markdown prose (e.g. ``Never run `git commit --no-verify` ``) into deterministic `policy-guard@1` / Codex Starlark rules via `policy_manage` |
+
+Before suggesting removal of a local hub override, Rulebook compares the normalized text, mode, paths, harness selection, description, priority, explicit ID and lifecycle metadata. An override that changes any of those settings stays in place.
 
 ## Auto-Optimization vs. Structured Conflict Interviews (`questions[]`)
 

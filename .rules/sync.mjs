@@ -1206,12 +1206,35 @@ function decodeConfig(text, check) {
 }
 
 
+
+
+/** @import {Homes} from './config-contracts.mjs' */
+
+/** Explicit overrides take precedence over provider paths and platform defaults.
+ * @param {NodeJS.ProcessEnv} env
+ * @param {(id:keyof Homes)=>string|null} [fromSpi]
+ * @returns {Homes}
+ */
+function resolveLocalHomes(env, fromSpi = () => null) {
+  const home = path.resolve(env['HOME'] || env['USERPROFILE'] || os.homedir());
+  return {
+    claude: path.resolve(env['CLAUDE_CONFIG_DIR'] || fromSpi('claude') || path.join(home, '.claude')),
+    codex: path.resolve(env['CODEX_HOME'] || fromSpi('codex') || path.join(home, '.codex')),
+    antigravity: path.resolve(env['GEMINI_CONFIG_DIR'] || fromSpi('antigravity') || path.join(home, '.gemini', 'config')),
+    cursor: path.resolve(env['CURSOR_CONFIG_DIR'] || fromSpi('cursor') || path.join(home, '.cursor')),
+    copilot: path.resolve(env['COPILOT_CONFIG_DIR'] || fromSpi('copilot') || path.join(home, '.copilot')),
+    windsurf: path.resolve(env['WINDSURF_CONFIG_DIR'] || fromSpi('windsurf') || path.join(home, '.codeium', 'windsurf')),
+  };
+}
+
+
 // Repository & global config (v3), canonical rule discovery, v2->v3 config migration, and safe path utilities.
 
 
 
 
 /** @import { ProjectConfig, ProjectSource, GlobalConfig, GlobalSource, GlobalOptions, Subscription, Homes, LoadedProject, LoadedGlobal, LocalSource, LoadedLocal, CanonicalRule, RuleChange, Manifest, HubLock, LockedFile, LockedHub, MigrationOptions, MigrationChange, Migration } from './config-contracts.mjs' */
+
 
 
 
@@ -1486,19 +1509,7 @@ function resolveHarnessHomes(env = process.env) {
       windsurf: res.windsurf,
     };
   }
-  const home = path.resolve(env['HOME'] || env['USERPROFILE'] || os.homedir());
-  return {
-    claude: env['CLAUDE_CONFIG_DIR'] ? path.resolve(env['CLAUDE_CONFIG_DIR']) : path.join(home, '.claude'),
-    codex: env['CODEX_HOME'] ? path.resolve(env['CODEX_HOME']) : path.join(home, '.codex'),
-    antigravity: env['GEMINI_CONFIG_DIR']
-      ? path.resolve(env['GEMINI_CONFIG_DIR'])
-      : path.join(home, '.gemini', 'config'),
-    cursor: env['CURSOR_CONFIG_DIR'] ? path.resolve(env['CURSOR_CONFIG_DIR']) : path.join(home, '.cursor'),
-    copilot: env['COPILOT_CONFIG_DIR'] ? path.resolve(env['COPILOT_CONFIG_DIR']) : path.join(home, '.copilot'),
-    windsurf: env['WINDSURF_CONFIG_DIR']
-      ? path.resolve(env['WINDSURF_CONFIG_DIR'])
-      : path.join(home, '.codeium', 'windsurf'),
-  };
+  return resolveLocalHomes(env);
 }
 
 /** @param {Partial<Subscription>|null} raw @returns {Subscription|undefined} */
@@ -4657,7 +4668,7 @@ function synchronizeProject(root, plan, { check = false, force = false, change =
 // Build a self-contained zero-dependency `.rules/sync.mjs` script by bundling the core pure ESM files.
 /** @param {string} libDir @returns {string} */
 function buildEmbeddedSyncScript(libDir) {
-  const files = ['transaction.mjs', 'journal.mjs', 'governance.mjs', 'frontmatter.mjs', 'globs.mjs', 'config-decode.mjs', 'config.mjs', 'harness-registry.mjs', 'adapters.mjs', 'policy.mjs', 'compiler.mjs'];
+  const files = ['transaction.mjs', 'journal.mjs', 'governance.mjs', 'frontmatter.mjs', 'globs.mjs', 'config-decode.mjs', 'harness-homes.mjs', 'config.mjs', 'harness-registry.mjs', 'adapters.mjs', 'policy.mjs', 'compiler.mjs'];
   const header = [
     '#!/usr/bin/env node',
     `// rulebook-sync-version: ${PLUGIN_VERSION}`,

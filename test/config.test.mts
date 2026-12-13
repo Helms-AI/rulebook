@@ -136,3 +136,62 @@ test('legacy locks preserve source identities, select hub fallbacks and merge lo
     assert.match(readFileSync(join(dir,'.gitignore'),'utf8'),/^custom/);
   }
 });
+
+import {resolveLocalHomes} from '../lib/harness-homes.mjs';
+import {homedir} from 'node:os';
+
+test('standalone and provider home resolution share override precedence for all harnesses',t=>{
+  const root=workspace(t);
+  assert.equal(resolveLocalHomes({}).claude,join(homedir(),'.claude'));
+  assert.deepEqual(resolveLocalHomes({USERPROFILE:root}),{
+    claude:join(root,'.claude'),codex:join(root,'.codex'),antigravity:join(root,'.gemini/config'),
+    cursor:join(root,'.cursor'),copilot:join(root,'.copilot'),windsurf:join(root,'.codeium/windsurf'),
+  });
+  const explicit={CLAUDE_CONFIG_DIR:root,CODEX_HOME:root,GEMINI_CONFIG_DIR:root,CURSOR_CONFIG_DIR:root,COPILOT_CONFIG_DIR:root,WINDSURF_CONFIG_DIR:root};
+  assert.deepEqual(Object.values(resolveLocalHomes(explicit,()=>assert.fail('provider should be bypassed'))),Array(6).fill(root));
+  for(const [id,dir] of Object.entries(resolveLocalHomes({HOME:root},key=>join(root,key)))) assert.equal(dir,join(root,id));
+});
+
+import {initGlobal,auditGlobal,syncGlobal,upsertGlobalRule,planGlobalProjections} from '../lib/global.mjs';
+import {symlinkSync} from 'node:fs';
+
+test('global projection conflicts preserve personal files and symlink targets',t=>{
+  const root=workspace(t);
+  const env={HOME:root,RULEBOOK_HOME:join(root,'global')};
+  const options={env,harnesses:['claude']};
+  const preview=initGlobal({...options,dryRun:true});
+  assert.ok('wouldCreate' in preview && preview.wouldCreate.length===2);
+  assert.ok(initGlobal(options).ok);
+  const repeat=initGlobal({...options,dryRun:true});
+  assert.ok('wouldCreate' in repeat && repeat.wouldCreate.length===1);
+  assert.ok(upsertGlobalRule({env,name:'sample',mode:'glob',paths:['src/**'],body:'Sample',sync:false}).ok);
+  const file=[...planGlobalProjections(env).projections.keys()].find(p=>p.includes('sample'));
+  assert.ok(file);
+  mkdirSync(join(file,'..'),{recursive:true});
+  writeFileSync(file,'personal');
+  assert.ok(auditGlobal(env).findings.some(f=>f.code==='global_conflict'));
+  assert.equal(syncGlobal({env}).ok,false);
+  assert.equal(readFileSync(file,'utf8'),'personal');
+  rmSync(file);
+  const outside=join(root,'notes');
+  writeFileSync(outside,'notes');
+  symlinkSync(outside,file);
+  assert.ok(auditGlobal(env).findings.some(f=>f.message.includes('symlink')));
+  assert.equal(readFileSync(outside,'utf8'),'notes');
+});
+
+test('global audit names legacy settings and reports locked overrides once',t=>{
+  const root=workspace(t);
+  const env={HOME:root,RULEBOOK_HOME:join(root,'global')};
+  mkdirSync(env.RULEBOOK_HOME);
+  writeFileSync(globalConfigPath(env),'{"version":2,"global":{"installed":true}}');
+  assert.ok(auditGlobal(env).findings.some(f=>f.code==='config_migration_required'));
+  rmSync(globalConfigPath(env));
+  assert.ok(initGlobal({env,harnesses:['codex']}).ok);
+  const rules=globalRulesDir(env);
+  mkdirSync(join(rules,'hub/team'),{recursive:true});
+  writeFileSync(join(rules,'hub/team/locked.md'),'---\nmode: always\nlocked: true\n---\nLocked');
+  writeFileSync(join(rules,'override.md'),'---\nmode: always\noverrides: "hub/team/locked.md"\n---\nOverride');
+  const findings=auditGlobal(env).findings.filter(f=>f.message.includes('cannot override locked'));
+  assert.deepEqual(findings.map(f=>f.code),['locked_rule_override_attempt']);
+});

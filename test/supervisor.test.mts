@@ -122,6 +122,7 @@ test('source watcher checks syntax, ignores editor noise, and rebuilds Studio af
     } finally {
       clearInterval(pulse);
     }
+    writeFileSync(join(root, 'lib', 'notes.txt'), '');
     writeFileSync(join(root, 'lib', 'file.swp'), '');
     writeFileSync(join(root, 'references', 'data.txt'), '');
     assert.equal(backend.length, 0);
@@ -129,6 +130,9 @@ test('source watcher checks syntax, ignores editor noise, and rebuilds Studio af
     await until(() => backend.includes('lib/code.mjs'));
     writeFileSync(join(root, 'references', 'guide.md'), 'hello');
     await until(() => backend.includes('references/guide.md'));
+    const dashboard = join(root, 'assets', 'dashboard.html');
+    writeFileSync(dashboard, 'default');
+    await until(() => html.includes(dashboard));
     writeFileSync(custom, 'preview');
     await until(() => html.includes(custom));
     writeFileSync(join(root, 'assets', 'logo.svg'), '<svg/>');
@@ -142,4 +146,43 @@ test('source watcher checks syntax, ignores editor noise, and rebuilds Studio af
   writeFileSync(custom, 'closed');
   await delay(120);
   assert.equal(html.length, count);
+});
+
+import {inspectDashboardBundleHtml} from '../lib/hot-reload.mjs';
+
+test('bare dashboard markup shares the empty CSS and JS revisions',()=>{
+  const empty=inspectDashboardBundleHtml('');
+  const bare=inspectDashboardBundleHtml('<main>Preview</main>');
+  assert.equal(bare.cssText,'');
+  assert.equal(bare.cssRevision,empty.cssRevision);
+  assert.equal(bare.jsRevision,empty.jsRevision);
+});
+
+test('supervisor recovers from oversized input and reports orphaned requests once',async t=>{
+  const root=workspace(t);
+  const input=new PassThrough();
+  const output=new PassThrough();
+  let trace='';
+  input.setEncoding('utf8');
+  output.setEncoding('utf8').on('data',(chunk:string)=>{trace+=chunk;});
+  const entryScript=join(root,'worker.mjs');
+  writeFileSync(entryScript,`process.stdin.once('data',()=>{
+    console.log('');
+    console.log(JSON.stringify({method:'ready'}));
+    process.exitCode=3;
+    process.stdin.destroy();
+  });`);
+  const done=runHotReloadMcpSupervisor({pluginRoot:root,cwd:root,entryScript,input,output});
+  try {
+    input.write('x'.repeat(2*1024*1024+1));
+    await until(()=>trace.includes('Frame exceeds maximum'));
+    input.write('[]\n{"id":17,"method":"initialize"}\n');
+    await until(()=>trace.includes('exited unexpectedly'));
+    assert.match(trace,/"method":"ready"/);
+    assert.match(trace,/code 3/);
+    assert.equal(trace.match(/"id":17/g)?.length,1);
+  } finally {
+    input.end();
+    await done;
+  }
 });

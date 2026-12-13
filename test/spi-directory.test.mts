@@ -138,3 +138,27 @@ test('state detection merges workspace records and preserves explicit home paths
   assert.equal(resolveHarnessHomesFromSpi({env}).codex,join(root,'custom'));
   assert.equal(resolveHarnessHomesFromSpi({env:{...env,CODEX_HOME:root}}).codex,root);
 });
+
+test('missing hybrid configuration falls through to builtins while empty provider results stay valid',t=>{
+  const {root,env,add}=directory(t);
+  const opts={env,workspaceRoot:root};
+  writeFileSync(join(root,'.harness-spi.json'),JSON.stringify({bindings:{[contract]:{provider:'absent'}}}));
+  add({id:'mixed',contract,transport:'hybrid',opRouting:{detect:['state','static','exec']},transports:{state:{},exec:{}}});
+  assert.equal(resolveHarnessHomesFromSpi(opts).tier,'fallback');
+  assert.equal(detectActiveHarnesses({env}).provider,'builtin-marker-discovery');
+  add({id:'mixed',contract,transport:'static',static:{}});
+  assert.equal(resolveHarnessHomesFromSpi(opts).claude,join(root,'.claude'));
+  add({id:'mixed',contract,transport:'state',state:{registryFile:'~/state.json'}});
+  writeFileSync(join(root,'state.json'),'{}');
+  assert.equal(detectActiveHarnesses({env}).transport,'state');
+  assert.equal(resolveHarnessHomesFromSpi({...opts,provider:{invoke:()=>({})}}).codex,join(root,'.codex'));
+  assert.equal(detectActiveHarnesses({env,provider:{detect:()=>({})}}).transport,'injected');
+});
+
+test('discovery ignores empty process output and unavailable executables',t=>{
+  const {root,env,add}=directory(t);
+  for(const exec of [{command:join(root,'missing')},{command:process.execPath,args:['-e','console.log("  ")']}]){
+    add({id:'broken',contract,transport:'exec',exec});
+    assert.equal(resolveHarnessHomesFromSpi({env}).tier,'fallback');
+  }
+});

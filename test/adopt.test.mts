@@ -119,7 +119,12 @@ test('event absorption respects scope, reports changes and validates notices',t=
   const notice=readLastNotice(opts);
   assert.equal(notice?.action,'absorb');
   assert.equal(notice?.absorbed?.[0]?.policyId,'demo');
-  for(const raw of ['{','{}',JSON.stringify({...notice,absorbed:[{}]}),JSON.stringify({...notice,lockedRefusals:[{}]})]){
+  const refusal={code:'locked',file:'file.md',message:'protected'};
+  const absorbed={action:'update',source:'native',targetRel:'one.md'};
+  write(lastNoticePath(repoRoot),JSON.stringify({...notice,absorbed:[absorbed],lockedRefusals:[refusal]}));
+  assert.deepEqual(readLastNotice(opts)?.lockedRefusals,[refusal]);
+  for(const raw of ['{','{}',JSON.stringify({...notice,absorbed:[{...absorbed,targetRel:2}]}),
+    JSON.stringify({...notice,lockedRefusals:[{...refusal,message:1}]}),JSON.stringify({...notice,absorbed:[{}]}),JSON.stringify({...notice,lockedRefusals:[{}]})]){
     write(lastNoticePath(repoRoot),raw);
     assert.equal(readLastNotice(opts),null);
   }
@@ -183,4 +188,86 @@ test('absorption preserves locked policies, skips invalid input and targets an u
     else assert.equal(result.absorbed[0]?.policyId,'test');
     assert.doesNotMatch(fs.readFileSync(policy.file,'utf8'),/added/);
   }
+});
+
+import {renderManagedBlock,retireManagedBlock,planProjections,resolveValidRulesWithOverrides} from '../lib/compiler.mjs';
+import {loadCanonicalRules,saveProjectConfig} from '../lib/config.mjs';
+
+test('initialization previews distinguish embedded tooling and existing projects',t=>{
+  const root=home(t);
+  assert.match(applySync(root).errors.join(' '),/not initialized/);
+  const initial=initRepo(root,{dryRun:true,embedSync:true});
+  assert.ok('wouldCreate' in initial && initial.wouldCreate.length===3);
+  assert.equal(fs.existsSync(join(root,'.rules')),false);
+  initRepo(root,{embedSync:false});
+  const existing=initRepo(root,{dryRun:true,embedSync:false});
+  assert.ok('wouldCreate' in existing && existing.wouldCreate.length===0);
+  assert.equal(retireManagedBlock('notes'),null);
+  const managed=renderManagedBlock('notes','body','sample');
+  assert.match(managed,/^notes\n/);
+  assert.equal(retireManagedBlock(managed),'notes\n');
+  const agents=join(root,'AGENTS.md');
+  fs.rmSync(agents);
+  write(join(root,'notes'),'user content');
+  fs.symlinkSync(join(root,'notes'),agents);
+  assert.match(applySync(root).conflicts.join(' '),/symlink/);
+  assert.equal(fs.readFileSync(agents,'utf8'),'user content');
+});
+
+test('explicit identity conflicts respect locks, layers and removed IDs',t=>{
+  const root=home(t);
+  const put=(name:string,fields:string):void=>write(join(root,'.rules',name+'.md'),'---\nmode: always\n'+fields+'\n---\n'+name);
+  put('hub/base/one','id: secure\nlocked: true');
+  put('secure','description: local');
+  put('hub/base/two','id: old');
+  put('replace','overrides: hub/base/two.md');
+  put('old','description: reused');
+  put('missing','overrides: hub/base/absent.md');
+  put('hub/base/three','overrides: hub/base/one.md');
+  put('hub/base/four','id: old');
+  put('broken','paths: [');
+  const plan=resolveValidRulesWithOverrides(loadCanonicalRules(root),{hubOrder:['base']});
+  assert.match(plan.errors.join(' '),/via matching id/);
+  assert.match(plan.errors.join(' '),/not in a lower-precedence/);
+  assert.match(plan.errors.join(' '),/collides/);
+  assert.match(plan.warnings.join(' '),/does not match/);
+  assert.ok(plan.errors.some(e=>e.includes('broken.md')));
+});
+
+test('edits to a modular hub projection create an override without touching its source',t=>{
+  const repoRoot=home(t);
+  const env={HOME:repoRoot,RULEBOOK_HOME:join(repoRoot,'state')};
+  saveProjectConfig(repoRoot,{harnesses:['claude']});
+  const source=join(repoRoot,'.rules/hub/team/style.md');
+  const text='---\nmode: glob\npaths: ["src/**"]\nharnesses: ["claude"]\npriority: 12\n---\nOriginal\n';
+  write(source,text);
+  assert.ok(applySync(repoRoot).ok);
+  const key=[...planProjections(repoRoot).projections.keys()].find(p=>p.includes('style'));
+  assert.ok(key);
+  const file=join(repoRoot,key);
+  fs.appendFileSync(file,'\nLocal addition\n');
+  const result=absorbHarnessChanges({repoRoot,env,targetFiles:[file]});
+  assert.ok('absorbed' in result && result.absorbed[0]?.action==='create_hub_override',JSON.stringify(result));
+  assert.equal(fs.readFileSync(source,'utf8'),text);
+  const local=loadCanonicalRules(repoRoot).find(r=>!r.fromHub);
+  assert.equal(local?.frontmatter.overrides,'hub/team/style.md');
+  assert.match(local?.body??'',/Local addition/);
+});
+
+test('combined root edits are separated from canonical rules and refused for locked-only roots',t=>{
+  const repoRoot=home(t);
+  const env={HOME:repoRoot,RULEBOOK_HOME:join(repoRoot,'state')};
+  saveProjectConfig(repoRoot,{harnesses:['codex']});
+  write(join(repoRoot,'.rules/hub/base/main.md'),'---\nmode: always\nlocked: true\n---\nLocked');
+  const file=join(repoRoot,'AGENTS.md');
+  const preview=()=>{
+    assert.ok(applySync(repoRoot).ok);
+    fs.appendFileSync(file,'\nEdited\n');
+    return absorbHarnessChanges({repoRoot,env,dryRun:true,targetFiles:[file]});
+  };
+  const locked=preview();
+  assert.ok('lockedRefusals' in locked && locked.lockedRefusals[0]?.code==='locked_rule_tampered');
+  write(join(repoRoot,'.rules/local.md'),'---\nmode: always\n---\nLocal');
+  const combined=preview();
+  assert.ok('absorbed' in combined && combined.absorbed[0]?.action==='absorb_root_edit');
 });

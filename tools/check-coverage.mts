@@ -1,3 +1,4 @@
+import { exceedsCoverageFloor } from './coverage-floor.mts';
 import { readFileSync, realpathSync } from 'node:fs';
 
 const required = [
@@ -18,6 +19,7 @@ const required = [
   'lib/workspace-scan.mjs',
   'lib/optimizers/extraction.mjs',
   'lib/harness-registry.mjs',
+  'lib/harness-homes.mjs',
   'lib/hub-catalog.mjs',
   'lib/hub-resolution.mjs',
   'lib/hub-pull.mjs',
@@ -55,6 +57,15 @@ function field(value: unknown, key: string): unknown {
 }
 
 const summary: unknown = JSON.parse(readFileSync('coverage/coverage-summary.json', 'utf8'));
+const aggregate = field(summary, 'total');
+for (const metric of metrics) {
+  const data = field(aggregate, metric);
+  const total = field(data, 'total');
+  const covered = field(data, 'covered');
+  if (typeof total !== 'number' || typeof covered !== 'number' || !exceedsCoverageFloor({total, covered})) {
+    throw new Error(`Rulebook requires more than 95% ${metric} coverage, received ${covered}/${total}`);
+  }
+}
 for (const file of required) {
   const report = field(summary, realpathSync(file));
   for (const metric of metrics) {

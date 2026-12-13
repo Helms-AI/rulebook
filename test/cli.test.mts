@@ -210,3 +210,29 @@ test('dashboard CLI serves a local snapshot and shuts down with and without supe
     }
   }
 });
+
+test('CLI implicit selectors and global previews leave project state intact',t=>{
+  const {repo,home,run,reject}=sandbox(t);
+  run(['docs','search','codex'],/results/);
+  reject(['policy','check'],/Usage/);
+  run(['bootstrap','--global','--dry-run'],/dryRun/);
+  run(['bootstrap','--repo',repo,'--dry-run'],/dryRun/);
+  run(['adopt','--global'],/dryRun/);
+  run(['init','--global','--harnesses','codex'],/"ok": true/);
+  run(['init','--harnesses','codex'],/"ok": true/);
+  run(['simulate','--harness','codex'],/codex/);
+  run(['explain'],/core.md/);
+  run(['absorb','--file','AGENTS.md'],/absorbedCount/);
+  const policy=join(home,'demo.rules');
+  writeFileSync(policy,"prefix_rule(pattern=['format'],decision='prompt')");
+  run(['policy','import','--file',policy,'--global'],/"sync"/);
+  const json=join(home,'demo.json');
+  writeFileSync(json,JSON.stringify({id:'demo',rules:[{kind:'command',pattern:['verify'],decision:'prompt'}]}));
+  run(['policy','upsert','--file',json,'--global'],/"sync"/);
+  run(['policy','check','--global','verify'],/prompt/);
+  run(['policy','remove','--id','demo','--global'],/"sync"/);
+  run(['policy','import',policy,'--no-sync'],/"created"/);
+  run(['policy','upsert',json,'--no-sync'],/"updated"/);
+  run(['policy','remove','demo','--no-sync'],/"removed"/);
+  run(['check'],/"inSync": true/);
+});

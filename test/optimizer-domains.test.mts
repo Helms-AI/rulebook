@@ -98,7 +98,7 @@ test('hub hygiene distinguishes policy-only packs and reports dead checkouts and
   put(join(hub,'rulebook-hub.json'),JSON.stringify({version:2,name:'team',defaultPacks:['base']}));
   put(join(hub,'rules','main.md'),'---\nmode: always\n---\nMain');
   put(join(hub,'rules','other.md'),'---\nmode: always\n---\nOther');
-  for(const [name,fields] of Object.entries({base:{rules:['main.md','main.md','missing.md']},empty:{},policies:{policies:['check.json']},cycle:{extends:['cycle']}})){
+  for(const [name,fields] of Object.entries({base:{rules:['main.md','main.md','missing.md']},duplicates:{rules:['main.md','main.md']},missing:{rules:['other-missing.md']},empty:{},policies:{policies:['check.json']},cycle:{extends:['cycle']}})){
     put(join(hub,'packs',name+'.json'),JSON.stringify({name,...fields}));
   }
   const hubs=[{name:'team',packs:['base','bas','cycle'],include:['main','policies','unknown.md']}];
@@ -111,6 +111,7 @@ test('hub hygiene distinguishes policy-only packs and reports dead checkouts and
     assert.ok(report.actions.some(a=>a.code===code),code);
   }
   assert.equal(report.actions.filter(a=>a.code==='hub_empty_pack').length,1);
+  assert.deepEqual(report.actions.filter(a=>a.code==='hub_pack_hygiene').map(a=>a.severity).sort(),['error','error','warning']);
 });
 
 test('rule overlap across scopes includes headings, manual review and stale globs',t=>{
@@ -144,6 +145,9 @@ test('overlap suggestions distinguish unrelated hubs, transitive parents and pro
     put(join(dir,'.rules','unique.md'),dir);
   }
   targets.projects.push(extra);
+  const unassigned=optimizeHubs(ctx);
+  assert.ok(unassigned.actions.some(a=>a.summary.includes('to a centralized hub')));
+  assert.ok(unassigned.semanticPackets.some(p=>p.title.includes('a centralized hub')));
   for(const name of ['large','small','child','leaf']){
     const dir=join(root,name);
     const parents=name==='child'?['small']:name==='leaf'?['child','small']:[];
@@ -223,4 +227,143 @@ test('storage actions migrate and refresh versioned tooling in an isolated proje
   put(join(repo,'.rules/.gitignore'),'custom\n');
   apply('incomplete_rules_gitignore');
   assert.match(readFileSync(join(repo,'.rules/.gitignore'),'utf8'),/^custom\n/);
+});
+
+test('global rules reserve section names and preserve unrestricted activation',t=>{
+  const ctx=setup(t);
+  const {env}=ctx;
+  initGlobal({env,harnesses:['codex']});
+  const root=globalRulesDir(env);
+  const section='## Testing\n\n'+'Cover the error paths before merging. '.repeat(11);
+  put(join(root,'testing.md'),'---\nmode: always\n---\nExisting');
+  put(join(root,'first.md'),'---\nmode: always\n---\n'+section+'\n\n## First\nOne');
+  put(join(root,'second.md'),'---\nmode: always\nharnesses: ["codex"]\n---\n'+section+'\n\n## Second\nTwo');
+  put(join(root,'manual.md'),'---\nmode: manual\ndescription: brief\n---\nManual');
+  put(join(root,'glob.md'),'---\nmode: glob\npaths: ["**/*"]\n---\nGlob');
+  put(join(root,'big.md'),'---\nmode: always\n---\n'+'Sample '.repeat(1000));
+  put(join(root,'copy.md'),'---\nmode: always\n---\nExisting');
+  const report=optimizeRules(ctx);
+  const spec=report.actions.find(a=>a.code==='intra_scope_duplicate_sections')?.applySpec;
+  assert.ok(spec?.kind==='extract_shared_section');
+  assert.equal(spec.payload.sharedRuleName,'testing-2.md');
+  assert.deepEqual(spec.payload.harnesses,[]);
+  for(const code of ['intra_scope_duplicate_rule','weak_on_demand_description','overbroad_glob_rule']){
+    assert.ok(report.actions.some(a=>a.scope==='global' && a.code===code),code);
+  }
+  assert.ok(report.semanticPackets.some(p=>p.kind==='oversized_always_rule' && p.suggestedArgs && 'scope' in p.suggestedArgs && p.suggestedArgs.scope==='global'));
+});
+
+test('a hub override is redundant only when activation metadata is unchanged',t=>{
+  const ctx=setup(t);
+  const {repo}=ctx;
+  initRepo(repo);
+  const rules=join(repo,'.rules');
+  put(join(rules,'hub/team/base.md'),'---\nmode: always\n---\nShared');
+  function redundant(fields:string):boolean {
+    put(join(rules,'local.md'),'---\nmode: always\noverrides: "hub/team/base.md"\n'+fields+'---\nShared');
+    return optimizeRules(ctx).actions.some(a=>a.code==='noop_hub_override' && a.autoFixable);
+  }
+  assert.ok(redundant(''));
+  for(const field of ['harnesses: ["codex"]','priority: 1','description: different','id: local']){
+    assert.equal(redundant(field+'\n'),false,field);
+  }
+});
+
+import {loadConfig,loadGlobalConfig,loadCanonicalRules} from '../lib/config.mjs';
+
+test('storage commands align discovered harnesses and adopt personal rules',t=>{
+  const {repo,env}=setup(t);
+  initRepo(repo,{harnesses:['codex']});
+  put(join(repo,'.claude/rules/local.md'),'# Local convention\n\nRun all checks.');
+  const options={env,cwd:repo,scope:'project',domains:['storage']} as const;
+  for(const code of ['harness_discovery_mismatch','unmanaged_native_files']){
+    const action=optimizeAll(options).actions.find(a=>a.code===code);
+    assert.ok(action?.autoFixable,code);
+    const response=applyOptimizations({...options,actionIds:[action.id]});
+    assert.ok('applied' in response && response.applied[0]?.ok,code);
+  }
+  assert.ok(loadConfig(repo).config.harnesses.includes('claude'));
+  assert.ok(loadCanonicalRules(repo).some(r=>r.body.includes('Run all checks')));
+});
+
+test('hub repairs unregister missing checkouts and preserve pack metadata',t=>{
+  const {root,repo,env}=setup(t);
+  const hub=join(root,'team');
+  const pack=join(hub,'packs/base.json');
+  const registered={gone:{path:join(root,'absent')},team:{path:hub}};
+  put(join(hub,'rulebook-hub.json'),JSON.stringify({version:2,name:'team',defaultPacks:['base']}));
+  put(join(hub,'rules','main.md'),'---\nmode: always\n---\nMain');
+  put(pack,JSON.stringify({name:'base',rules:['main.md','main.md','missing.md'],description:'retain'}));
+  const hubs=[{name:'team',packs:['base'],include:['main.md']},{name:'other',enabled:false}];
+  put(globalConfigPath(env),JSON.stringify({version:3,hubs:registered,global:{installed:true,hubs}}));
+  put(configPath(repo),JSON.stringify({version:3,initialized:true,hubs}));
+  const options={env,cwd:repo,scope:'both',domains:['hubs']} as const;
+  for(const code of ['hub_missing_local_checkout','hub_pack_hygiene','hub_redundant_include']){
+    const report=optimizeAll(options);
+    const actionIds=report.actions.filter(a=>a.code===code && a.autoFixable).map(a=>a.id);
+    assert.ok(actionIds.length,code+' '+report.actions.map(a=>a.code));
+    const result=applyOptimizations({...options,actionIds});
+    assert.ok('applied' in result && result.applied.every(a=>a.ok),code);
+  }
+  assert.equal(loadGlobalConfig(env).config.hubs['gone'],undefined);
+  assert.deepEqual(loadConfig(repo).config.hubs[0]?.include,[]);
+  assert.deepEqual(loadGlobalConfig(env).config.global.hubs[0]?.include,[]);
+  assert.deepEqual(JSON.parse(readFileSync(pack,'utf8')),{name:'base',rules:['main.md'],description:'retain'});
+});
+
+test('global duplicate removal leaves a single canonical copy',t=>{
+  const {repo,env}=setup(t);
+  initGlobal({env,harnesses:['codex']});
+  const paths=['a.md','b.md'].map(name=>join(globalRulesDir(env),name));
+  for(const file of paths)put(file,'---\nmode: always\n---\nShared rule\n');
+  const options={env,cwd:repo,scope:'global',domains:['rules']} as const;
+  const action=optimizeAll(options).actions.find(a=>a.code==='intra_scope_duplicate_rule');
+  assert.ok(action?.autoFixable);
+  const result=applyOptimizations({...options,actionIds:[action.id]});
+  assert.ok('appliedCount' in result && result.appliedCount===1);
+  assert.equal(paths.filter(file=>existsSync(file)).length,1);
+});
+
+test('locked and scoped duplicates cannot silently change rule activation',t=>{
+  const ctx=setup(t);
+  const {repo,env}=ctx;
+  initRepo(repo,{harnesses:['codex']});
+  initGlobal({env,harnesses:['codex']});
+  const project=join(repo,'.rules');
+  const global=globalRulesDir(env);
+  const pair=(dir:string,a:string,b:string,body:string):void=>{
+    for(const [name,fields] of [['first',a],['second',b]] as const){
+      put(join(dir,name+'.md'),'---\n'+fields+'\n---\n'+body);
+    }
+  };
+  const glob='mode: glob\npaths: ["src/**"]';
+  pair(project,glob,glob+'\nlocked: true','Only source');
+  pair(global,'mode: always\nlocked: true','mode: always\nlocked: true','Both locked');
+  const report=optimizeRules(ctx);
+  const projectCopy=report.actions.find(a=>a.scope==='project' && a.code==='intra_scope_duplicate_rule');
+  assert.ok(projectCopy?.autoFixable && projectCopy.targetPath?.endsWith('first.md'));
+  const globalCopy=report.actions.find(a=>a.scope==='global' && a.code==='intra_scope_duplicate_rule');
+  assert.equal(globalCopy?.autoFixable,false);
+  pair(project,glob,glob+'\ndescription: specific','Only source');
+  const distinct=optimizeRules(ctx);
+  assert.equal(distinct.actions.find(a=>a.scope==='project' && a.code==='intra_scope_duplicate_rule')?.autoFixable,false);
+  const overlap='Always cover both normal and unusual inputs with meaningful tests before publishing';
+  put(join(project,'one.md'),'---\nmode: always\n---\n'+overlap+' locally');
+  put(join(project,'two.md'),'---\nmode: always\n---\n'+overlap+' globally');
+  assert.ok(optimizeRules(ctx).semanticPackets.some(p=>p.kind==='near_duplicate_rules' && p.excerpts.every(e=>e.includes(overlap))));
+});
+
+test('global policy deduplication keeps one rule per decision and pattern',t=>{
+  const {env,repo}=setup(t);
+  initGlobal({env,harnesses:['codex']});
+  const file=join(globalPoliciesDir(env),'demo.json');
+  const entry={kind:'command',pattern:['format',['src','test'],'*'],decision:'prompt'};
+  const sibling={kind:'command',pattern:['format','docs','*'],decision:'deny'};
+  put(file,JSON.stringify({id:'demo',rules:[entry,sibling,entry]}));
+  const options={env,cwd:repo,scope:'global',domains:['policies']} as const;
+  const action=optimizeAll(options).actions.find(a=>a.applySpec?.kind==='dedupe_policy_file');
+  assert.ok(action?.autoFixable);
+  const response=applyOptimizations({...options,actionIds:[action.id]});
+  assert.ok('appliedCount' in response && response.appliedCount===1);
+  assert.deepEqual(JSON.parse(readFileSync(file,'utf8')),{id:'demo',rules:[entry,sibling]});
 });
