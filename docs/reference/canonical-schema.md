@@ -5,9 +5,9 @@ description: Authoritative specification for .rules/*.md YAML frontmatter, .rule
 status: stable
 tags: [schema, frontmatter, config, globs, specification]
 generated:
-  by: rulebook/0.3.0
-  at: "2026-12-10T23:30:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  by: rulebook/0.8.0
+  at: "2026-12-13T01:19:37Z"
+stale_after: "2027-06-11T01:19:37Z"
 ---
 
 # Canonical Schema & Frontmatter
@@ -77,6 +77,7 @@ Rulebook v0.3.0 makes a clean break to **config v3** (`"version": 3` with an ord
   "scope": "project",
   "harnesses": ["claude", "codex", "antigravity"],
   "agentsMdMode": "generated",
+  "claudeShim": "root",
   "claudeOnDemand": "skill",
   "claudeManual": "skill",
   "codexIndex": true,
@@ -107,6 +108,27 @@ Rulebook v0.3.0 makes a clean break to **config v3** (`"version": 3` with an ord
   ]
 }
 ```
+
+### Claude project instructions
+
+With the Claude harness enabled, `claudeShim` selects where Rulebook imports the shared `AGENTS.md`. Only project configuration accepts this option.
+
+| Value | Generated file | Import |
+| --- | --- | --- |
+| `"root"` (default) | `CLAUDE.md` | `@AGENTS.md` |
+| `"rules"` | `.claude/rules/rulebook-agent-instructions.md` | `@../../AGENTS.md` |
+
+Plugin authors can set `"claudeShim": "rules"` in `.rules/config.json` to keep project instructions out of the plugin root. The generated rule has no `paths` filter. Keep it in the repository alongside the other projections and leave it out of the shipped plugin.
+
+Use Rulebook 0.8.0 or later for every writer. To replace an older embedded compiler, run the following commands in the plugin repository with `RULEBOOK_DIR` set to the Rulebook checkout or installation directory.
+
+```sh
+node "$RULEBOOK_DIR/scripts/rulebook.mjs" init --repo . --embed-sync
+node .rules/sync.mjs --check
+claude plugin validate --strict .
+```
+
+Sync prunes the previous import only if it was tracked and is still intact. Migration stops on local edits, linked paths or a conflicting scoped rule, even with `--force`. Review any untracked root `CLAUDE.md` separately. Existing `.claude/CLAUDE.md` notes, scoped rules and skills stay in place. To switch back, set `"claudeShim": "root"` and run `node .rules/sync.mjs`.
 
 ### Supporting Files Under `.rules/`
 

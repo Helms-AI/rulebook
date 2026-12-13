@@ -2,6 +2,23 @@
   "node scripts/rulebook.mjs init --embed-sync": "Initialize Rulebook in this repository and include a standalone script for synchronizing rules.",
   "rules_init(embed_sync: true)": "Initialize Rulebook in this repository and include a standalone script for synchronizing rules.",
   "init --embed-sync": "Initialize Rulebook in this repository and include a standalone script for synchronizing rules.",
+  "node \"$RULEBOOK_DIR/scripts/rulebook.mjs\" init --repo . --embed-sync\nnode .rules/sync.mjs --check\nclaude plugin validate --strict .": {
+    "harnessPrompt": "Refresh the embedded compiler from Rulebook 0.8.0 or newer, check the generated instructions and validate the plugin repository.",
+    "steps": [
+      {
+        "command": "node \"$RULEBOOK_DIR/scripts/rulebook.mjs\" init --repo . --embed-sync",
+        "harnessPrompt": "Refresh the embedded compiler from the Rulebook installation in RULEBOOK_DIR and sync the configured projections."
+      },
+      {
+        "command": "node .rules/sync.mjs --check",
+        "harnessPrompt": "Check the generated rules for drift without changing files."
+      },
+      {
+        "command": "claude plugin validate --strict .",
+        "harnessPrompt": "Run strict Claude plugin validation at the repository root."
+      }
+    ]
+  },
   "node .rules/sync.mjs --check\nnode scripts/rulebook.mjs audit --repo .": {
     "harnessPrompt": "Check the generated rules for drift without changing files.\nAudit this repository's Rulebook configuration.",
     "steps": [

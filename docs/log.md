@@ -2,6 +2,7 @@
 
 ## 2026-12-12
 
+- [Version 0.8.0](reference/canonical-schema.md#claude-project-instructions) adds a project-only `claudeShim` option. Plugin repositories can now import `AGENTS.md` from an unconditional Claude rule. [CI](workflows/projections-and-ci.md) validates the repository root and the packaged plugin separately.
 - Scoped [Dependabot registry access](workflows/local-development.md) to npm directories configured for GitHub Packages.
 - Updated [site dependency sync](workflows/local-development.md) and its workflow generator to request a repository-scoped token from Helms AI Site Sync.
 - Updated [package setup](workflows/local-development.md) to use the `@helms-ai` scope on GitHub Packages. Other dependencies continue to install from npm. Website provisioning now uses `Helms-AI/plugin-deploy-vault`.

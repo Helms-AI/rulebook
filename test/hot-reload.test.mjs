@@ -98,7 +98,7 @@ test('Built-in MCP hot-reload supervisor survives mid-save syntax errors, hot-sw
     send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'rules_status', arguments: {} } });
     const statusBefore = await waitForMessage((m) => m.id === 2);
     const parsedBefore = JSON.parse(statusBefore.result.content[0].text);
-    assert.equal(parsedBefore.pluginVersion, '0.7.1');
+    assert.equal(parsedBefore.pluginVersion, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).version);
 
     // Prime revision and park a long-running `rulebook_dashboard_watch` call across the upcoming hot-swap
     send({

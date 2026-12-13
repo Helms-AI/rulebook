@@ -1,7 +1,7 @@
 {
   "name": "rulebook",
   "displayName": "Rulebook",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "headline": "Author agent rules & policies once, compile across 6 harnesses",
   "summary": "Zero-dependency canonical rules, executable security policies, centralized hub engine, Harness SPI IoC consumer/provider, and provider reference MCP server for Claude Code, OpenAI Codex, Google Antigravity, Cursor, GitHub Copilot, and Windsurf.",
   "marketplace": "ryanhelms/marketplace",
@@ -51,7 +51,7 @@
     {
       "kind": "skill",
       "name": "rulebook-sync",
-      "summary": "Compile deterministic projections for Claude, Codex, and Antigravity, check drift, and pull hub updates."
+      "summary": "Compile rules, check drift and pull hub updates. Plugin authors can use claudeShim to import AGENTS.md from a Claude project rule."
     },
     {
       "kind": "skill",
@@ -112,6 +112,11 @@
     }
   ],
   "releases": [
+    {
+      "version": "0.8.0",
+      "date": "2026-12-12",
+      "summary": "Plugin repositories can move the Claude import of AGENTS.md to .claude/rules/ by setting claudeShim to rules. Existing projects keep their root CLAUDE.md by default."
+    },
     {
       "version": "0.7.1",
       "date": "2026-12-12",

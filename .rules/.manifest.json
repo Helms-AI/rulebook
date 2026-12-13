@@ -13,6 +13,7 @@
     ".claude/rules/hub/plugin-rulebook-hub/workflows/okf-documentation.md",
     ".claude/rules/hub/plugin-site-rulebook-hub/stacks/helms-console-ui.md",
     ".claude/rules/hub/plugin-site-rulebook-hub/stacks/react-vite-plugin-site.md",
+    ".claude/rules/rulebook-agent-instructions.md",
     ".claude/settings.json",
     ".claude/skills/rule-hub--plugin-rulebook-hub--workflows--marketplace-vendoring/SKILL.md",
     ".claude/skills/rule-hub--plugin-rulebook-hub--workflows--release-and-versioning/SKILL.md",
@@ -23,9 +24,9 @@
     ".github/instructions/rulebook-hub--plugin-rulebook-hub--workflows--okf-documentation.instructions.md",
     ".github/instructions/rulebook-hub--plugin-site-rulebook-hub--stacks--helms-console-ui.instructions.md",
     ".github/instructions/rulebook-hub--plugin-site-rulebook-hub--stacks--react-vite-plugin-site.instructions.md",
-    "AGENTS.md",
-    "CLAUDE.md"
+    "AGENTS.md"
   ],
+  "claudeShim": "rules",
   "managedSettingsEntries": {
     ".claude/settings.json": {
       "allow": [],

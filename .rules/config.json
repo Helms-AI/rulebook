@@ -9,6 +9,7 @@
     "copilot"
   ],
   "agentsMdMode": "generated",
+  "claudeShim": "rules",
   "claudeOnDemand": "skill",
   "claudeManual": "skill",
   "codexIndex": true,
@@ -35,5 +36,5 @@
     }
   ],
   "initializedAt": "2026-12-10T18:56:34.177Z",
-  "pluginVersion": "0.7.0"
+  "pluginVersion": "0.8.0"
 }

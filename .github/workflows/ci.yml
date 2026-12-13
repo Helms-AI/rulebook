@@ -45,6 +45,8 @@ jobs:
         run: node site/scripts/validate-deploy-config.mjs --site-dir site
       - run: npm test
       - run: npm install -g @anthropic-ai/claude-code@2.1.339
+      - name: Strict-validate the repository root
+        run: claude plugin validate --strict .
       - name: Strict-validate vendor.json output
         run: |
           node -e '

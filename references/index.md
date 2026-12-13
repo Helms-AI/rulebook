@@ -40,7 +40,7 @@ Use this index before creating, updating, or migrating rules so every canonical 
 
 | Canonical `mode` (`.rules/*.md`) | Claude Code | OpenAI Codex | Google Antigravity |
 | :--- | :--- | :--- | :--- |
-| **`always`** | `CLAUDE.md` (`@AGENTS.md`) -> `AGENTS.md` | `AGENTS.md` | `AGENTS.md` |
+| **`always`** | Import `AGENTS.md` from `CLAUDE.md` or an unscoped project rule | `AGENTS.md` | `AGENTS.md` |
 | **`glob`** | `.claude/rules/<relPath>` (`paths:` YAML array) | Compact row in `AGENTS.md` `## Modular Rules Index` | Flat `.agents/rules/<slug>.md` (`trigger: glob`, braces expanded, `**/` prefixed, quoted comma `globs:`) |
 | **`on-demand`** | `.claude/skills/rule-<slug>/SKILL.md` (`user-invocable: false`) | Compact row in `AGENTS.md` `## Modular Rules Index` | Flat `.agents/rules/<slug>.md` (`trigger: model_decision`, quoted `description:`) |
 | **`manual`** | `.claude/skills/rule-<slug>/SKILL.md` (`disable-model-invocation: true`) | Compact row in `AGENTS.md` `## Modular Rules Index` | Flat `.agents/rules/<slug>.md` (`trigger: manual`, quoted `description:`) |
@@ -50,7 +50,7 @@ Use this index before creating, updating, or migrating rules so every canonical 
 1. **Never put Markdown rules in `.codex/rules/`** — Codex ignores `.md` files there and only parses Starlark `*.rules` files (`rulebook://docs/codex/execpolicy-rules`).
 2. **Never symlink `.agents/rules/` directly to `.claude/rules/`** — Antigravity `model_decision` and `manual` rules lack `paths:`, causing Claude to load them always-on, while Claude `paths:` rules lack `trigger:`, causing Antigravity to discard them silently.
 3. **Never emit `always` rules to both `AGENTS.md` and `.agents/rules/` or `.claude/rules/`** — doing so double-loads every always-on rule in Antigravity and Claude.
-4. **Keep `CLAUDE.md` as a 1-line `@AGENTS.md` shim** — protects against `CLAUDE.local.md` suppressing native `AGENTS.md`, fires `InstructionsLoaded`, and works with `--add-dir` (`rulebook://docs/claude/rules-discovery`).
+4. **Import `AGENTS.md` once** from the default root `CLAUDE.md` or use `"claudeShim": "rules"` for plugin repositories (`rulebook://docs/claude/rules-discovery`).
 5. **Commit generated projections** — Claude Cloud sessions, Antigravity Remote Agents, and Codex PR review read committed git files only.
 
 ## Global Scope & Optional Centralized Hub Repositories

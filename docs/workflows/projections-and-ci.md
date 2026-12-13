@@ -5,9 +5,9 @@ description: How Rulebook compiles deterministic projections, preserves hand-aut
 status: stable
 tags: [architecture, projections, budgets, audit, ci, pre-commit]
 generated:
-  by: rulebook/0.3.0
-  at: "2026-12-10T23:30:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  by: rulebook/0.8.0
+  at: "2026-12-13T01:19:37Z"
+stale_after: "2027-06-11T01:19:37Z"
 ---
 
 # Projections, Budgets & CI
@@ -35,6 +35,8 @@ Rulebook writes only inside its delimited HTML comment block and leaves surround
 ```
 
 ## Optional Projection Controls
+
+For projects only, [`claudeShim`](../reference/canonical-schema.md#claude-project-instructions) selects `"root"` (the default `CLAUDE.md`) or `"rules"` (an unconditional import in `.claude/rules/rulebook-agent-instructions.md`). Rulebook uses the latter for its own repository. CI validates both the repository root and the separate plugin assembled from `vendor.json`.
 
 In `.rules/config.json` (and global `global.*` config):
 
@@ -64,7 +66,7 @@ Running `rules_audit` (`node scripts/rulebook.mjs audit`) checks budgets, projec
 
 - **Config & policy locks:** `config_migration_required` (legacy v1/v2 config or singular `hub` requiring `config migrate`), `locked_rule_excluded` (downstream `exclude` attempted on a `locked: true` hub rule), `locked_rule_override_attempt` (downstream rule attempted to override a `locked: true` hub rule), `locked_rule_tampered` (materialized `locked: true` file edited locally).
 - **Hub hygiene & DAG integrity:** `hub_absolute_path_in_config` (machine path leaked into `.rules/config.json`), `hub_local_modification` (edited pulled file vs `hub-lock.json`), `hub_inheritance_cycle`, `hub_ref_conflict`, `hub_behind_upstream`, `hub_unresolved`.
-- **Claude Code traps:** `claude_local_shadows_agents_md` (`CLAUDE.local.md` present without `CLAUDE.md`), `claude_external_symlink_paths_dropped` (external symlink in `.claude/rules/` with `paths:`), `claude_external_symlink_approval`, `claude_brace_budget`.
+- **Claude Code traps:** `claude_local_shadows_agents_md` (`CLAUDE.local.md` present without a root `CLAUDE.md` or an intact generated import rule), `claude_external_symlink_paths_dropped` (external symlink in `.claude/rules/` with `paths:`), `claude_external_symlink_approval`, `claude_brace_budget`.
 - **Codex traps:** `codex_rules_markdown_ignored` (`.md` files placed inside `.codex/rules/`, which only executes Starlark `*.rules` execpolicy), `codex_execpolicy_symlink_ignored` (symlinked `.codex/rules/*.rules`).
 - **Antigravity traps:** `antigravity_missing_trigger` (unmanaged `.agents/rules/*.md` lacking valid snake_case `trigger`), `antigravity_globs_array`, `antigravity_globs_braces`, `antigravity_nested_rules_ignored` (nested subdirectories under `.agents/rules/` without `.agents/rules.json`).
 - **Broken symlinks:** `broken_symlink` on root instruction files or modular rule folders.

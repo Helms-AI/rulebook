@@ -10,13 +10,13 @@ Author repository rules and command execution policies once in `.rules/` (projec
 
 | Harness | Project Root / Global Root | Modular Folder | Key Constraints |
 | :--- | :--- | :--- | :--- |
-| **Claude Code** | `CLAUDE.md` (`@AGENTS.md`) / `~/.claude/CLAUDE.md` | `.claude/rules/**/*.md` / `~/.claude/rules/rulebook/` | Ignores `trigger`/`globs` (missing `paths:` = always-on); 1,000-pattern brace budget; `CLAUDE.local.md` suppresses bare `AGENTS.md` |
+| **Claude Code** | `CLAUDE.md` or an unconditional project rule / `~/.claude/CLAUDE.md` | `.claude/rules/**/*.md` / `~/.claude/rules/rulebook/` | Ignores `trigger`/`globs` (missing `paths:` = always-on); 1,000-pattern brace budget; `CLAUDE.local.md` suppresses bare `AGENTS.md` |
 | **OpenAI Codex** | `AGENTS.md` / `~/.codex/AGENTS.md` | **None** (`.codex/rules/*.rules` is Starlark execpolicy only) | 32 KiB combined `project_doc_max_bytes` cap; raw verbatim injection (no frontmatter stripping, no `@` includes) |
 | **Google Antigravity** | `AGENTS.md` / `~/.gemini/config/AGENTS.md` | `.agents/rules/*.md` / `~/.gemini/config/rules/rulebook--*.md` | Mandatory `trigger:` (`always_on` \| `model_decision` \| `glob` \| `manual`); `globs:` comma-string with no braces and `**/` prefix; 24 KB per-file cap; 20k-token aggregate always-on cap |
 
 Because no harness auto-scans `.rules/` or `~/.config/rulebook/rules/`, rulebook projects each canonical mode cleanly with **zero double-loading**:
 
-- `mode: always` -> `AGENTS.md` (and `CLAUDE.md` `@AGENTS.md` shim for project scope; safe `managed-section` blocks for global root files), plus Cursor (`.cursor/rules/*.mdc`), Windsurf (`.windsurf/rules/*.md`), and GitHub Copilot (`.github/copilot-instructions.md` & `.github/instructions/*.instructions.md`) adapters when detected or configured.
+- `mode: always` -> `AGENTS.md` (Claude imports it from `CLAUDE.md` by default or [a project rule](docs/reference/canonical-schema.md#claude-project-instructions) with `"claudeShim": "rules"`), plus Cursor (`.cursor/rules/*.mdc`), Windsurf (`.windsurf/rules/*.md`), and GitHub Copilot (`.github/copilot-instructions.md` & `.github/instructions/*.instructions.md`) adapters when detected or configured.
 - `mode: glob` -> `.claude/rules/<relPath>` (`paths:` YAML list) + flat `.agents/rules/<slug>.md` (`trigger: glob`, braces expanded, `**/` prefixed) + compact Codex index row in `AGENTS.md`.
 - `mode: on-demand` -> flat `.agents/rules/<slug>.md` (`trigger: model_decision`) + `.claude/skills/rule-<slug>/SKILL.md` (`user-invocable: false`) + compact Codex index row in `AGENTS.md`.
 - `mode: manual` -> flat `.agents/rules/<slug>.md` (`trigger: manual`) + `.claude/skills/rule-<slug>/SKILL.md` (`disable-model-invocation: true`) + compact Codex index row in `AGENTS.md`.

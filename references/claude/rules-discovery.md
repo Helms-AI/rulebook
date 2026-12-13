@@ -45,7 +45,9 @@ Native `AGENTS.md` support is controlled by `pluginConfigs["cc-plugin-agents-md@
 
 Directly-read `AGENTS.md` also differs from `CLAUDE.md` in three ways: it does **not** fire `InstructionsLoaded` hooks, does **not** load from `--add-dir` even when `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`, and external `@path` imports inside it do not show the approval dialog.
 
-**Rulebook convention**: Commit a 1-line root `CLAUDE.md` containing `@AGENTS.md`. It works on every Claude Code version, never gets suppressed by `CLAUDE.local.md`, fires `InstructionsLoaded`, loads from `--add-dir`, avoids Windows symlink issues, and is deduplicated automatically under `claude-md-and-agents-md`.
+Rulebook projects default to a root `CLAUDE.md` containing `@AGENTS.md`. This import survives `CLAUDE.local.md`, fires `InstructionsLoaded` and works with `--add-dir` when enabled.
+
+In plugin repositories, set `"claudeShim": "rules"` in `.rules/config.json` with Rulebook 0.8.0 or later. Sync generates `.claude/rules/rulebook-agent-instructions.md` with an unconditional `@../../AGENTS.md` import and removes an intact, tracked root shim. Keep the generated rule in the checkout and out of the packaged plugin.
 
 ## Delivery, Precedence, Compaction & Subagents
 

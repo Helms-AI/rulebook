@@ -5,9 +5,9 @@ description: Install Rulebook in Claude Code, OpenAI Codex, or Google Antigravit
 status: stable
 tags: [quickstart, install, init, sync, audit]
 generated:
-  by: rulebook/0.3.0
-  at: "2026-12-10T23:30:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  by: rulebook/0.8.0
+  at: "2026-12-13T01:19:37Z"
+stale_after: "2027-06-11T01:19:37Z"
 ---
 
 # Quickstart
@@ -111,7 +111,7 @@ node .rules/sync.mjs --check
 node scripts/rulebook.mjs audit --repo .
 ```
 
-Commit `.rules/` together with the compiled projections (`AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`, `.agents/rules/`) so Claude Cloud, Antigravity Remote Agents, and Codex PR review read identical rules.
+Commit `.rules/` together with the generated projections for your enabled harnesses. Claude imports `AGENTS.md` from `CLAUDE.md` by default. For plugin repositories, see [Claude project instructions](../reference/canonical-schema.md#claude-project-instructions) to move the import under `.claude/rules/` before running `claude plugin validate --strict .`.
 
 ## Related Documentation
 

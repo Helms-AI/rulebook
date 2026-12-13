@@ -5,9 +5,9 @@ description: Zero-dependency cross-harness rules manager, centralized hub engine
 status: stable
 tags: [overview, rulebook, claude, codex, antigravity, architecture]
 generated:
-  by: rulebook/0.6.0
-  at: "2026-12-11T14:00:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  by: rulebook/0.8.0
+  at: "2026-12-13T01:19:37Z"
+stale_after: "2027-06-11T01:19:37Z"
 ---
 
 # Rulebook Overview
@@ -29,7 +29,7 @@ No agent harness auto-scans `.rules/` or `~/.config/rulebook/rules/`, and each h
 
 | Harness | Project / Global Root | Modular Rules Folder | Key Native Constraints |
 | :--- | :--- | :--- | :--- |
-| **Claude Code** | `CLAUDE.md` (`@AGENTS.md`) / `~/.claude/CLAUDE.md` | `.claude/rules/**/*.md` / `~/.claude/rules/rulebook/` | Reads only `paths:` (missing `paths:` = always-on); 1,000-pattern / 4 MiB brace budget; `CLAUDE.local.md` suppresses bare `AGENTS.md` |
+| **Claude Code** | `CLAUDE.md` or an unconditional project rule / `~/.claude/CLAUDE.md` | `.claude/rules/**/*.md` / `~/.claude/rules/rulebook/` | Reads only `paths:` (missing `paths:` = always-on); 1,000-pattern / 4 MiB brace budget; `CLAUDE.local.md` suppresses bare `AGENTS.md` |
 | **OpenAI Codex** | `AGENTS.md` / `~/.codex/AGENTS.md` | **None** (`.codex/rules/*.rules` is Starlark execpolicy only) | 32 KiB (`32,768` B) combined `project_doc_max_bytes` cap; raw verbatim injection without frontmatter stripping |
 | **Google Antigravity** | `AGENTS.md` / `~/.gemini/config/AGENTS.md` | Flat `.agents/rules/*.md` / `~/.gemini/config/rules/rulebook--*.md` | Mandatory snake_case `trigger:`; single comma-separated `globs:` string (no braces, `**/` prefix on workspace paths); 24 KB per-file cap; 20,000-token aggregate always-on cap |
 
@@ -39,7 +39,7 @@ Rulebook compiles every canonical rule mode into each enabled harness without du
 
 | Canonical Mode | Claude Code | OpenAI Codex | Google Antigravity |
 | :--- | :--- | :--- | :--- |
-| `mode: always` | `CLAUDE.md` (`@AGENTS.md` shim) -> `AGENTS.md` | `AGENTS.md` (frontmatter stripped, ordered by `priority` asc, then path) | `AGENTS.md` |
+| `mode: always` | Import `AGENTS.md` from `CLAUDE.md` or [an unscoped rule](../reference/canonical-schema.md#claude-project-instructions) | `AGENTS.md` (frontmatter stripped, ordered by `priority` asc, then path) | `AGENTS.md` |
 | `mode: glob` | `.claude/rules/<relPath>` (`paths:` YAML list) | Compact row in `AGENTS.md` `## Modular Rules Index` | Flat `.agents/rules/<slug>.md` (`trigger: glob`, braces expanded, `**/` prefixed) |
 | `mode: on-demand` | `.claude/skills/rule-<slug>/SKILL.md` (`user-invocable: false`) or `index-only` | Compact row in `AGENTS.md` `## Modular Rules Index` | Flat `.agents/rules/<slug>.md` (`trigger: model_decision`) |
 | `mode: manual` | `.claude/skills/rule-<slug>/SKILL.md` (`disable-model-invocation: true`) or `index-only` | Compact row in `AGENTS.md` `## Modular Rules Index` | Flat `.agents/rules/<slug>.md` (`trigger: manual`) |
