@@ -43,26 +43,26 @@ Rulebook works standalone per project without any hub. For teams or multi-repo p
 ### Claude Code
 
 ```bash
-/plugin install rulebook --marketplace ryanhelms/marketplace
+/plugin install rulebook --marketplace Helms-AI/marketplace
 ```
 
 Or via the CLI:
 
 ```bash
-claude plugin marketplace add ryanhelms/marketplace
+claude plugin marketplace add Helms-AI/marketplace
 claude plugin install rulebook@ryanhelms
 ```
 
 ### OpenAI Codex
 
 ```bash
-codex plugin marketplace add https://github.com/ryanhelms/marketplace
+codex plugin marketplace add https://github.com/Helms-AI/marketplace
 # Then enable rulebook@ryanhelms via /plugins
 ```
 
 ### Google Antigravity
 
-Clone this repository (or copy `plugins/rulebook` from `ryanhelms/marketplace`) into `~/.gemini/config/plugins/rulebook`, or register it via `.agents/plugins.json`. Native `.antigravity-plugin/plugin.json` and `mcp_config.json` are included at the plugin root.
+Clone this repository (or copy `plugins/rulebook` from `Helms-AI/marketplace`) into `~/.gemini/config/plugins/rulebook`, or register it via `.agents/plugins.json`. Native `.antigravity-plugin/plugin.json` and `mcp_config.json` are included at the plugin root.
 
 ## Skills
 
@@ -143,7 +143,7 @@ npm run dev:codex -- --clean-plugin
 
 `rules_status` (MCP) and `node scripts/rulebook.mjs status` report `pluginRoot`, so you can confirm at any time inside a session that the live repository checkout is executing rather than a cached install.
 
-Releases are vendored automatically into [ryanhelms/marketplace](https://github.com/ryanhelms/marketplace) via `.github/workflows/vendor.yml` whenever the version in `.claude-plugin/plugin.json` changes. `.agents/` and `tools/` are excluded from `vendor.json` so dev tooling never ships in the marketplace bundle.
+Releases are vendored automatically into [Helms-AI/marketplace](https://github.com/Helms-AI/marketplace) via `.github/workflows/vendor.yml` whenever the version in `.claude-plugin/plugin.json` changes. `.agents/` and `tools/` are excluded from `vendor.json` so dev tooling never ships in the marketplace bundle.
 
 ## License
 

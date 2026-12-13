@@ -4,7 +4,7 @@
   "version": "0.9.0",
   "headline": "Author agent rules & policies once, compile across 6 harnesses",
   "summary": "Zero-dependency canonical rules with typed project and global compilers sharing six harness adapters, typed configuration with recoverable configuration and legacy rule migrations, verified backup restores, strict frontmatter and glob conversion, typed executable policies with atomic writes, centralized hubs with iterative dependency traversal, shared policy and manifest parsing, scoped local commits, typed bootstrap, verified promotions, recoverable subscriptions, pulls and inheritance refactors, typed cross-harness audits, typed streaming adapters and validated worker replies, typed Harness SPI providers with validated requests and shared projection plans, typed live dashboard updates, indexed local impact reports and budget-aware context, and provider reference MCP server for Claude Code, OpenAI Codex, Google Antigravity, Cursor, GitHub Copilot, and Windsurf. Contributors can check staged versions locally and review Plugin Forge drift reports on pull requests.",
-  "marketplace": "ryanhelms/marketplace",
+  "marketplace": "Helms-AI/marketplace",
   "marketplaceAlias": "ryanhelms",
   "repository": "https://github.com/Helms-AI/rulebook",
   "license": "MIT",
@@ -13,15 +13,15 @@
     {
       "id": "claude",
       "label": "Claude Code",
-      "harnessPrompt": "Install Rulebook in Claude Code from ryanhelms/marketplace.",
-      "command": "/plugin install rulebook --marketplace ryanhelms/marketplace",
+      "harnessPrompt": "Install Rulebook in Claude Code from Helms-AI/marketplace.",
+      "command": "/plugin install rulebook --marketplace Helms-AI/marketplace",
       "note": "Restart Claude Code after install (or run claude --plugin-dir <path> for zero-install local dev)."
     },
     {
       "id": "codex",
       "label": "OpenAI Codex",
-      "harnessPrompt": "Add the ryanhelms marketplace on GitHub to Codex.",
-      "command": "codex plugin marketplace add https://github.com/ryanhelms/marketplace",
+      "harnessPrompt": "Add Helms-AI/marketplace on GitHub to Codex.",
+      "command": "codex plugin marketplace add https://github.com/Helms-AI/marketplace",
       "note": "Enable rulebook@ryanhelms in /plugins."
     },
     {
