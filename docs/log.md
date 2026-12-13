@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Shared the [pack resolver and journaled hub pulls](workflows/hub-and-packs.md#pack-resolution-and-pull-recovery) across project and global scope. Added interruption and deep inheritance tests.
 - Typed [streaming providers and worker replies](workflows/hub-and-packs.md#cloneless-multi-provider-streaming-transports), added failure tests and automated [runtime architecture checks](workflows/local-development.md#architecture-checks).
 - Typed [streamed hub snapshots](workflows/hub-and-packs.md#cloneless-multi-provider-streaming-transports), required full snapshot coverage and added [SPI version mutation tests](workflows/local-development.md#mutation-testing).
 - Unified [project and global rule preparation](workflows/projections-and-ci.md), typed both compilers and corrected budget accounting for hub names inherited from JavaScript objects.

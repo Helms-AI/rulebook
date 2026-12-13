@@ -9,6 +9,8 @@ const required = [
   'lib/globs.mjs',
   'lib/governance.mjs',
   'lib/harness-registry.mjs',
+  'lib/hub-packs.mjs',
+  'lib/hub-materialization.mjs',
   'lib/journal.mjs',
   'lib/optimizers/interview.mjs',
   'lib/optimizers/types.mjs',
