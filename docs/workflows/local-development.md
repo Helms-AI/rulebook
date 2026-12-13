@@ -6,8 +6,8 @@ status: stable
 tags: [development, testing, mcp, hot-reload, packaging, pre-commit, hooks, website]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T23:40:00Z"
-stale_after: "2027-06-11T23:40:00Z"
+  at: "2026-12-13T23:45:00Z"
+stale_after: "2027-06-11T23:45:00Z"
 ---
 
 # Local Development & Zero-Install Testing
@@ -24,7 +24,7 @@ The December 2026 Harness SPI Architect review reported no cycles or prohibited 
 
 ## Mutation testing
 
-Run `npm run test:mutation` on Node 24. Stryker changes one expression at a time in an isolated copy. CI requires a mutation score of at least 95% separately for `harness-registry`, `hub-packs`, `simulation`, `governance`, `spi-dispatch`, `spi-version` and `optimizer-core` (the shared utilities in `lib/optimizers/types.mjs`). These scores describe the seven tested modules. The command runs focused unit tests for each module. The full coverage job also runs integration and subprocess tests.
+Run `npm run test:mutation` on Node 24. Stryker changes one expression at a time in an isolated copy. CI requires a mutation score of at least 95% separately for `harness-registry`, `config-decode`, `hub-packs`, `simulation`, `governance`, `spi-dispatch`, `spi-version` and `optimizer-core` (the shared utilities in `lib/optimizers/types.mjs`). These scores describe the eight tested modules. The command runs focused unit tests for each module. The full coverage job also runs integration and subprocess tests.
 
 Use `npm run test:mutation -- simulation` for a single module. Review the JSON results in `reports/mutation/` for surviving changes and timeouts. A survivor may reveal missing assertions even when every line runs.
 

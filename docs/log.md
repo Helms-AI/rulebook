@@ -2,6 +2,10 @@
 
 ## 2026-12-13
 
+- Verified [promotions](workflows/hub-and-packs.md#promotion-and-personal-exports) before removing local sources and typed hub writes.
+
+- Added [recoverable inheritance refactoring](workflows/hub-and-packs.md#inheritance-recovery), typed rule explanations and status reports. Added a configuration decoder mutation gate.
+
 - Added [Plugin Forge checks](workflows/local-development.md#pre-commit-docs-sync--hygiene-hook) for staged versions and adoption metadata, plus read-only drift checks in CI.
 
 - Added [subscription recovery](workflows/hub-and-packs.md#subscription-recovery), typed [automatic bootstrap](workflows/global-and-migration.md#automatic-bootstrap) and raised runtime coverage floors.
