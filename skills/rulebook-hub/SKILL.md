@@ -40,3 +40,15 @@ Use this skill when the user wants centralized multi-repo rule sharing via dedic
 - Inspect resolved DAG, effective rules, override chains, and per-hub budget breakdown: `rules_explain(scope, rule?)`.
 - When `hub_subscribe` or `optimize_hubs` returns `optimizationQuestions` / `questions` (such as cross-hub rule duplication ready for `refactor_hub_inheritance`, global pack scope conflicts, or cross-scope duplicates), **interview the user** via `AskUserQuestion` / `ask_question` and execute the chosen `optimize_apply(action_ids: [...])` or `toolCall`.
 - Upgrade legacy v1/v2 configs (`.rules/config.json` / `~/.config/rulebook/config.json`) to config v3 (`hubs: [...]`) and `hub-lock.json` v2: preview via `rules_migrate_config(scope, dry_run: true)` then apply with `dry_run: false`.
+
+### 7. Keep Subscribers Up To Date After a Hub Change
+
+- A hub write made with `hub_store`, `hub_extend`, `hub_sync` push, or `hub_init(from_global: true)` starts delivery to every subscribing GitHub repository by itself. The tool result reports it under `fanout`.
+- To preview or run a delivery by hand, call `hub_fanout` with `action: "run"`. It defaults to `dry_run: true`; pass `dry_run: false` only when the user asks to deliver. `action: "subscribers"` lists the repositories and `action: "runs"` lists recent deliveries.
+- Delivery commits to each repository's default branch, or opens a pull request and merges it as soon as the repository allows. It writes nothing to a repository whose files do not change.
+- When a tool result carries `hubNotices`, pass each line on to the user once.
+
+### 8. Check Hub Settings Against the Streaming Standard
+
+- Streaming is the only enabled hub source. A `hub_path`, a `.rules/local.json` binding, or `transport: "git"` is refused or ignored.
+- Call `hub_doctor` to report a repository's non-standard hub settings (`all: true` for every registered repository). Pass `fix: true` to remove the ones that are safe to remove, and tell the user which findings still need a person.

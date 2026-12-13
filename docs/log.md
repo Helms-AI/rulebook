@@ -2,6 +2,9 @@
 
 ## 2026-12-13
 
+- Added [automatic delivery of hub changes](workflows/hub-and-packs.md#automatic-delivery-of-hub-changes). A hub rule change now reaches every subscribing GitHub repository: Rulebook commits to the default branch, or opens a pull request and merges it as soon as the repository allows. Repositories whose files do not change are left alone. New commands: `hub fanout`, `hub subscribers`, `hub refresh`, `hub runs`, `hub workflow`, and `hub notices`. New MCP tools: `hub_fanout` and `hub_notices`. See the [CLI & MCP Reference](reference/cli-and-mcp.md).
+- Made streaming the [only enabled hub source](workflows/hub-and-packs.md#switched-off-hub-sources). Local hub directories, `.rules/local.json` bindings, registry paths and `git` clones are switched off, not removed; `RULEBOOK_HUB_SOURCES=all` switches them back on for one command. `hub doctor` (`hub_doctor`) reports and fixes repositories that are configured differently.
+- Terminals now show [one line per hub update](workflows/hub-and-packs.md#one-line-updates-in-terminals) across Claude Code, the Claude desktop app, Antigravity and MCP-only harnesses. All sessions on a machine share one rate-limited [remote check](workflows/hub-and-packs.md#lifecycle-events-and-the-shared-remote-check).
 - Switched Rulebook and its site to the [public plugin-full pack](workflows/hub-and-packs.md) from `ryanhelms/rulebook-global-hub`. Regenerated the lock and projections for all four enabled harnesses, including the locked worktree and typing rules. Updated the [Quickstart](getting-started/quickstart.md) and command examples.
 
 ## 2026-12-12

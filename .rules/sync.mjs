@@ -1202,6 +1202,8 @@ function normalizeGlobalConfig(raw = {}) {
       ? raw.defaultHarnesses.filter((h) => VALID_HARNESSES.includes(h))
       : [...DEFAULT_GLOBAL_CONFIG.defaultHarnesses],
     autoInit,
+    // Read through lib/hub-sync-settings.mjs; kept verbatim here so this file stays lean for the embedded sync script.
+    ...(raw.hubSync && typeof raw.hubSync === 'object' && !Array.isArray(raw.hubSync) ? { hubSync: { ...raw.hubSync } } : {}),
     global: globalSection,
     hubs: raw.hubs && typeof raw.hubs === 'object' && !Array.isArray(raw.hubs) ? { ...raw.hubs } : {},
     defaultHub: raw.defaultHub ?? null,

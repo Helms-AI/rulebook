@@ -8,10 +8,12 @@ import type { Register } from 'claude-code'
 
 import type { RulebookTabId } from '../types'
 import {
+  type Dollar,
   PANE_ID,
   PANE_TITLE,
   clip,
   errorMessage,
+  pollHubNotices,
   readPaneState,
   refreshNetwork,
   renderAsciiProgressBar,
@@ -47,6 +49,53 @@ const summaryLine = (st: {
 }): string =>
   `hubs: ${st.hubCount} · packs: ${st.packCount} · rules: ${st.ruleCount} · policies: ${st.policyCount} · hygiene: ${st.overallScore}/100`
 
+/** How often the session asks for hub rule updates. Each ask reads a few local files. */
+const HUB_NOTICE_POLL_MS = 30_000
+
+/** The running poll, so a second session start replaces it instead of adding another. */
+let hubNoticePoll: ReturnType<Dollar['clock']['every']> | undefined
+
+/** Print each hub rule update as one dim transcript line. Advisory: a failure prints nothing. */
+const showHubNotices = async ($: Dollar): Promise<void> => {
+  try {
+    for (const line of await pollHubNotices($)) $.ui.log(line)
+  } catch {
+    // The MCP server may still be starting; the next poll tries again.
+  }
+}
+
+/** The longest a submitted prompt waits for the hub update check. */
+const HUB_NOTICE_PROMPT_WAIT_MS = 400
+
+/** Updates the model has not been told yet. A check that answers late keeps its lines here. */
+let heldModelNotices: string[] = []
+
+/**
+ * The hub rule updates the model has not been told about. The model reads its rules once,
+ * at session start, so it has to hear when they change. It also lets Claude tell the person
+ * on a surface that does not draw log lines.
+ */
+const takeModelNotices = async ($: Dollar): Promise<readonly string[]> => {
+  const check = pollHubNotices($, 'model')
+    .then(lines => {
+      heldModelNotices.push(...lines)
+    })
+    .catch(() => undefined)
+  await Promise.race([check, $.clock.sleep(HUB_NOTICE_PROMPT_WAIT_MS).catch(() => undefined)])
+  const lines = heldModelNotices
+  heldModelNotices = []
+  return lines
+}
+
+/** What the model reads, after the person's prompt, when hub rules changed. */
+const hubNoticeContext = (lines: readonly string[]): string =>
+  [
+    'Rulebook: hub rules for this repository changed since this session last heard of them.',
+    ...lines,
+    'The rule files on disk can now differ from the instructions loaded when this session started.',
+    'Tell the person about this in one short line, then carry on with their request.',
+  ].join('\n')
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -70,8 +119,20 @@ export const register: Register = on => {
     })
     $.clock.after(0, () => {
       void refreshNetwork($).catch(() => undefined)
+      void showHubNotices($)
+    })
+    hubNoticePoll?.cancel()
+    hubNoticePoll = $.clock.every(HUB_NOTICE_POLL_MS, () => {
+      void showHubNotices($)
     })
     return next(e)
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    // A slash command or an engine prompt carries no question the update could matter to.
+    if (e.command || e.isMeta) return next(e)
+    const lines = await takeModelNotices($).catch((): readonly string[] => [])
+    return lines.length > 0 ? next({ ...e, context: [...(e.context ?? []), hubNoticeContext(lines)] }) : next(e)
   })
 
   on('command.run', { command: 'rulebook' }, async ($, e) => {

@@ -296,6 +296,21 @@ export async function refreshNetwork(
   }
 }
 
+/** Who a hub notice is for. Each has its own cursor, so each is told once. */
+export type HubNoticeChannel = 'user' | 'model'
+
+/**
+ * The one-line hub rule updates this session has not shown yet: rules that changed in this
+ * repository, the commit or pull request that delivered them, and hub settings that differ
+ * from the streaming standard. The server reads local files only, so polling is cheap.
+ */
+export async function pollHubNotices($: Dollar, channel: HubNoticeChannel = 'user'): Promise<readonly string[]> {
+  const res = await callRulebookMcp($, 'hub_notices', { channel })
+  if (res.isError) return []
+  const lines = res.structured?.lines
+  return Array.isArray(lines) ? lines.filter((line): line is string => typeof line === 'string') : []
+}
+
 export async function runSyncAll($: Dollar, scope: 'both' | 'global' | 'project' = 'both'): Promise<string> {
   if (scope === 'both' || scope === 'global') {
     await callRulebookMcp($, 'hub_sync', { scope: 'global' })

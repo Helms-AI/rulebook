@@ -1,3 +1,4 @@
+import type { PromptSubmitInput } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 const SAMPLE_DASHBOARD_PAYLOAD = {
@@ -257,4 +258,96 @@ test('rulebook Mod auto-refreshes network state after Write or Edit on Rulebook 
 
   await $.tool.call({ tool: 'Edit', file_path: '/Users/me/repo/.rules/core.md', old_string: 'a', new_string: 'b' } as never)
   expect(dashboardCalls).toBe(1)
+})
+
+const HUB_LINE = 'rulebook: 1 rule file updated from team-hub · committed to main 26be831 · run git pull here'
+
+/** Why `$.mcp.connect` refuses while the Rulebook server is down. */
+const SERVER_DOWN = 'failed' as const
+
+/** A prompt the person typed and sent with Enter. */
+const typed = (text: string): PromptSubmitInput => ({ text, wait: false, origin: { kind: 'composer' } })
+
+test('rulebook Mod prints each hub rule update once as a transcript line, at session start and on its timer', async ($, on) => {
+  const logged: string[] = []
+  const asked: unknown[] = []
+  let pending: string[] = []
+  const clock = mock.clock(on)
+
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('ui.log', (_, e) => {
+    logged.push(e.text)
+    return { value: undefined }
+  })
+  on('mcp.connect', () => ({ value: { isConnected: true, server: 'plugin:rulebook:rulebook', message: 'ok' } }))
+  on('mcp.call', (_, e) => {
+    if (e.tool !== 'hub_notices') {
+      return { value: { isError: false, content: [{ type: 'text' as const, text: 'ok' }], structuredContent: SAMPLE_DASHBOARD_PAYLOAD } }
+    }
+    asked.push(e.args)
+    const lines = pending
+    pending = []
+    return { value: { isError: false, content: [{ type: 'text' as const, text: JSON.stringify({ ok: true, lines }) }], structuredContent: { ok: true, lines } } }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  mock.store(on)
+
+  for (const surface of ['terminal', 'desktop'] as const) {
+    logged.length = 0
+    pending = [HUB_LINE]
+    await $.session.start({ cwd: '/Users/me/GitHub/acme/app-one', surface, isInteractive: true })
+    await clock.advance(1)
+    expect(logged).toEqual([HUB_LINE])
+
+    // Nothing new: the timer asks again and prints nothing.
+    await clock.advance(30_000)
+    expect(logged).toEqual([HUB_LINE])
+
+    pending = ['rulebook: rules updated here · 1 changed from team-hub · global/testing.md']
+    await clock.advance(30_000)
+    expect(logged).toEqual([HUB_LINE, 'rulebook: rules updated here · 1 changed from team-hub · global/testing.md'])
+  }
+  expect(asked.every(args => (args as { channel?: string }).channel === 'user')).toBe(true)
+})
+
+test('rulebook Mod tells the model about hub rule updates with the next prompt, and leaves other prompts alone', async ($, on) => {
+  const entered: { text: string; context?: readonly string[] }[] = []
+  let pending: string[] = [HUB_LINE]
+  let isServerUp = true
+  mock.clock(on)
+
+  on('ui.status', () => ({ value: undefined }))
+  on('mcp.connect', () => ({
+    value: isServerUp
+      ? { isConnected: true as const, server: 'plugin:rulebook:rulebook', message: 'ok' }
+      : { isConnected: false as const, reason: SERVER_DOWN, message: 'down' },
+  }))
+  on('mcp.call', (_, e) => {
+    const lines = e.tool === 'hub_notices' && (e.args as { channel?: string }).channel === 'model' ? pending : []
+    if (e.tool === 'hub_notices') pending = []
+    return { value: { isError: false, content: [{ type: 'text' as const, text: 'ok' }], structuredContent: { ok: true, lines } } }
+  })
+  on('prompt.submit', (_, e) => {
+    entered.push({ text: e.text, context: e.context })
+    return { text: e.text, context: e.context }
+  })
+  mock.store(on)
+
+  await $.prompt.submit(typed('add a test for the parser'))
+  expect(entered[0]?.text).toBe('add a test for the parser')
+  expect(entered[0]?.context?.length).toBe(1)
+  expect(entered[0]?.context?.[0]).toContain(HUB_LINE)
+  expect(entered[0]?.context?.[0]).toContain('Tell the person about this in one short line')
+
+  // Told once: the next prompt carries nothing extra.
+  await $.prompt.submit(typed('now run it'))
+  expect(entered[1]?.context).toBeUndefined()
+
+  // A server that is down never holds a prompt back.
+  isServerUp = false
+  pending = [HUB_LINE]
+  await $.prompt.submit(typed('and commit'))
+  expect(entered[2]?.text).toBe('and commit')
+  expect(entered[2]?.context).toBeUndefined()
 })

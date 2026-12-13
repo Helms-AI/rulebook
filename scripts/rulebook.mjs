@@ -39,6 +39,23 @@ import {
   unregisterHub,
   unsubscribeFromHub,
 } from '../lib/hub.mjs';
+import {
+  afterHubWrite,
+  collectHubChangeEvents,
+  fanOutHubChange,
+  listFanoutSubscribers,
+  onLifecycleEvent,
+  parseHubChangeEvents,
+  readFanoutRuns,
+  runPendingRefresh,
+} from '../lib/hub-fanout.mjs';
+import {
+  auditFleetHubSources,
+  auditHubSourceConfig,
+  fixHubSourceConfig,
+} from '../lib/hub-source-policy.mjs';
+import { isHubSyncDelivery, resolveHubSyncSettings } from '../lib/hub-sync-settings.mjs';
+import { buildHubFanoutWorkflow } from '../lib/hub-workflow.mjs';
 import { auditGlobalRepo, auditRepo } from '../lib/auditor.mjs';
 import {
   absorbHarnessChanges,
@@ -145,6 +162,18 @@ function printJson(value, ok = true) {
   if (!ok) process.exitCode = 1;
 }
 
+// End the process once stdout has drained. Commands that talk to GitHub would otherwise wait
+// for idle keep-alive connections to time out.
+function exitAfterOutput() {
+  process.stdout.write('', () => process.exit(process.exitCode ?? 0));
+}
+
+// Start delivery to subscriber repositories after a hub write that reached the remote.
+async function withFanout(result, resolvedHub) {
+  if (!result || result.ok !== true || !result.streamedWrite || result.dryRun) return result;
+  return { ...result, fanout: await afterHubWrite(result, resolvedHub, { origin: 'cli' }) };
+}
+
 function usage() {
   process.stdout.write(
     [
@@ -186,6 +215,13 @@ function usage() {
       '  rulebook hub unsubscribe <name> [--global | --repo <dir>] [--no-pull] [--force]',
       '  rulebook hub reorder <hub1,hub2,...> [--global | --repo <dir>] [--no-pull]',
       '  rulebook hub sync|check [--global | --repo <dir>] [--check] [--fetch] [--force]',
+      '  rulebook hub doctor [--repo <dir> | --all] [--fix] [--dry-run]',
+      '  rulebook hub subscribers [--hub <a,b>] [--target <owner/name>...] [--fetch]',
+      '  rulebook hub fanout [--hub <a,b>] [--remote <uri>] [--target <owner/name>...] [--only] [--delivery auto|pr|notify|off] [--dry-run]',
+      '  rulebook hub workflow --hub <name> --engine-ref <commit-or-tag> [--engine-repo <owner/name>] [--token-secret <NAME>] [--default-branch <branch>] [--json]',
+      '  rulebook hub refresh',
+      '  rulebook hub runs [--limit <n>]',
+      '  rulebook hub notices [--repo <dir>] [--terminal <id>] [--channel user|model] [--json]',
       '  rulebook docs list|read|search|matrix ...',
       '',
     ].join('\n'),
@@ -194,7 +230,7 @@ function usage() {
 
 async function handleHubCli(rest) {
   const [sub, ...subRest] = rest;
-  const { positionals, flags } = parseFlags(subRest);
+  const { positionals, flags } = parseFlags(subRest, { extraMulti: ['target'] });
   const isGlobal = Boolean(flags.global);
   const repoRoot = flags.repo ? resolveRepoRoot(flags.repo) : resolveRepoRoot(process.cwd());
 
@@ -227,7 +263,7 @@ async function handleHubCli(rest) {
         commit: !flags['no-commit'],
         dryRun: Boolean(flags['dry-run']),
       });
-      printJson(res, res.ok);
+      printJson(await withFanout(res, { remote: typeof flags.remote === 'string' ? flags.remote : null }), res.ok);
       return;
     }
     if (!dir) throw new Error('Usage: rulebook hub init <dir> [--name <name>] [--from-global] [--extends <hub>...] [--no-commit]');
@@ -277,7 +313,7 @@ async function handleHubCli(rest) {
       commit: !flags['no-commit'],
       commitMessage: flags['commit-message'] || null,
     });
-    printJson(res, res.ok);
+    printJson(await withFanout(res, resolved), res.ok);
     return;
   }
 
@@ -375,7 +411,7 @@ async function handleHubCli(rest) {
       commitMessage: flags['commit-message'] || null,
       dryRun: Boolean(flags['dry-run']),
     });
-    printJson(res, res.ok);
+    printJson(await withFanout(res, resolved), res.ok);
     return;
   }
 
@@ -465,7 +501,7 @@ async function handleHubCli(rest) {
       commitMessage: flags['commit-message'] || null,
       dryRun: Boolean(flags['dry-run']),
     });
-    printJson(res, res.ok);
+    printJson(await withFanout(res, resolved), res.ok);
     return;
   }
 
@@ -482,7 +518,122 @@ async function handleHubCli(rest) {
     const res = pushHub(resolved.dir, {
       dryRun: Boolean(flags['dry-run']),
     });
+    printJson(await withFanout(res, resolved), res.ok);
+    return;
+  }
+
+  if (sub === 'doctor') {
+    const dryRun = Boolean(flags['dry-run']);
+    if (flags.all) {
+      const fleet = auditFleetHubSources();
+      if (!flags.fix) {
+        printJson(fleet, fleet.ok);
+        return;
+      }
+      const fixes = fleet.repos.map((audit) => fixHubSourceConfig({ repoRoot: audit.repoRoot, dryRun }));
+      const ok = fixes.every((fix) => fix.ok);
+      printJson({ ok, dryRun, policy: fleet.policy, repoCount: fleet.repoCount, fixes }, ok);
+      return;
+    }
+    if (flags.fix) {
+      const fix = fixHubSourceConfig({ repoRoot, dryRun });
+      printJson({ ...fix, dryRun }, fix.ok);
+      return;
+    }
+    const audit = auditHubSourceConfig({ repoRoot });
+    printJson(audit, audit.ok);
+    return;
+  }
+
+  if (sub === 'subscribers') {
+    const hubNames = splitCsv(flags.hub) ?? [];
+    const collected = flags.fetch ? collectHubChangeEvents({ hubNames, origin: 'cli' }) : { events: [], errors: [] };
+    const subscribers = listFanoutSubscribers({
+      hubNames,
+      manifestRepos: collected.events.flatMap((event) => event.subscribers ?? []),
+      extraRepos: (flags.target ?? []).map(String),
+    });
+    printJson({ ok: true, hubs: hubNames, settings: resolveHubSyncSettings(), subscribers, warnings: collected.errors }, true);
+    if (flags.fetch) exitAfterOutput();
+    return;
+  }
+
+  if (sub === 'fanout') {
+    const delivery = flags.delivery ? String(flags.delivery) : null;
+    if (delivery !== null && !isHubSyncDelivery(delivery)) {
+      throw new Error('--delivery must be one of: auto, pr, notify, off');
+    }
+    let events;
+    let runId;
+    let warnings = [];
+    if (flags['events-file']) {
+      const queueFile = String(flags['events-file']);
+      const queued = JSON.parse(fs.readFileSync(queueFile, 'utf8'));
+      fs.rmSync(queueFile, { force: true });
+      events = parseHubChangeEvents(queued?.events);
+      runId = typeof queued?.runId === 'string' && /^[0-9a-f]{6,32}$/.test(queued.runId) ? queued.runId : undefined;
+    } else {
+      const collected = collectHubChangeEvents({
+        hubNames: splitCsv(flags.hub) ?? [],
+        remote: typeof flags.remote === 'string' ? flags.remote : null,
+        origin: typeof flags.origin === 'string' ? flags.origin : 'cli',
+      });
+      events = collected.events;
+      warnings = collected.errors;
+    }
+    if (events.length === 0) {
+      printJson({ ok: warnings.length === 0, error: 'No hub to deliver. Name one with --hub <name>.', warnings }, warnings.length === 0);
+      exitAfterOutput();
+      return;
+    }
+    const run = await fanOutHubChange(events, {
+      dryRun: Boolean(flags['dry-run']),
+      delivery,
+      repos: (flags.target ?? []).map(String),
+      onlyRepos: Boolean(flags.only),
+      runId,
+    });
+    printJson(warnings.length > 0 ? { ...run, warnings } : run, run.ok);
+    exitAfterOutput();
+    return;
+  }
+
+  if (sub === 'workflow') {
+    const template = buildHubFanoutWorkflow({
+      hubName: typeof flags.hub === 'string' ? flags.hub : positionals[0],
+      ...(typeof flags['engine-repo'] === 'string' ? { engineRepo: flags['engine-repo'] } : {}),
+      engineRef: typeof flags['engine-ref'] === 'string' ? flags['engine-ref'] : undefined,
+      ...(typeof flags['token-secret'] === 'string' ? { tokenSecret: flags['token-secret'] } : {}),
+      ...(typeof flags['default-branch'] === 'string' ? { defaultBranch: flags['default-branch'] } : {}),
+    });
+    if (flags.json) printJson({ ok: true, ...template }, true);
+    else process.stdout.write(template.content);
+    return;
+  }
+
+  if (sub === 'refresh') {
+    const res = await runPendingRefresh({});
     printJson(res, res.ok);
+    exitAfterOutput();
+    return;
+  }
+
+  if (sub === 'runs') {
+    const limit = flags.limit ? Number.parseInt(String(flags.limit), 10) || 5 : 5;
+    printJson({ ok: true, runs: readFanoutRuns({ limit }) }, true);
+    return;
+  }
+
+  if (sub === 'notices') {
+    const update = onLifecycleEvent({
+      point: 'cli',
+      repoRoot,
+      ...(typeof flags.terminal === 'string' ? { terminalId: flags.terminal } : {}),
+      channel: flags.channel === 'model' ? 'model' : 'user',
+      minIntervalMs: 0,
+    });
+    if (flags.json) printJson({ ok: true, ...update }, true);
+    else if (update.lines.length > 0) process.stdout.write(`${update.lines.join('\n')}\n`);
     return;
   }
 
@@ -495,7 +646,10 @@ async function handleHubCli(rest) {
       force: Boolean(flags.force),
       fetch: Boolean(flags.fetch),
     });
-    printJson(res, res.ok);
+    // The check also fails on hub configuration the engine ignores, so CI catches it.
+    const guard = isGlobal ? null : auditHubSourceConfig({ repoRoot });
+    const guardFails = check && guard !== null && !guard.ok;
+    printJson(guard && guard.findings.length > 0 ? { ...res, hubSources: guard } : res, res.ok && !guardFails);
     return;
   }
 

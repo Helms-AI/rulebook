@@ -1,13 +1,13 @@
 ---
 type: Reference
 title: CLI & MCP Reference
-description: Complete catalog of Rulebook's 35 zero-dependency stdio MCP tools, 17 MCP resources (including the SEP-1865 Network Dashboard UI), CLI commands, and environment variables.
+description: Complete catalog of Rulebook's 38 zero-dependency stdio MCP tools, 17 MCP resources (including the SEP-1865 Network Dashboard UI), CLI commands, and environment variables.
 status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
-  by: rulebook/0.7.0
-  at: "2026-12-12T00:10:00Z"
-stale_after: "2027-06-11T00:00:00Z"
+  by: rulebook/0.8.0
+  at: "2026-12-13T20:30:00Z"
+stale_after: "2027-06-11T20:30:00Z"
 ---
 
 # CLI & MCP Reference
@@ -56,7 +56,7 @@ Served via `resources/list` and `resources/read`:
 | `rules_migrate_config` | `config migrate [--global \| --repo <dir>] [--apply]` | Preview (`dry_run: true`, default) or migrate legacy v1/v2 `config.json` (singular `hub` -> `hubs[]`), `.rules/local.json` (`hubLocalPath` -> `hubLocalPaths`), and `hub-lock.json` (v1 -> v2) to v3 |
 | `rules_migrate` | `migrate [--repo <dir>] [--apply] [--remove-legacy] [--harnesses ...]` | Preview (`dry_run: true`, default) or import `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `GEMINI.md`, `.claude/rules/`, `.agents/rules/`, and `.cursor/rules/*.mdc` into `.rules/` while preserving `CLAUDE.local.md` and `.codex/rules/*.rules` |
 
-## Centralized Hub Tools (7)
+## Centralized Hub Tools (10)
 
 | MCP Tool | CLI Command | Key Arguments & Behavior |
 | :--- | :--- | :--- |
@@ -67,6 +67,12 @@ Served via `resources/list` and `resources/read`:
 | `hub_store` | `hub store [<name>] [--remote <uri>] ...` / `hub store-policy [<policy.json>] [--remote <uri>] [--from-policy <id>] [--global] [--pack <p>] [--locked]` | Store or promote a Markdown rule (`from_repo_rule`) OR an executable security policy (`policy_id` / `from_policy_id` + `policy_rules`) into a local or cloneless remote hub, updating `packs/<pack>.json` and `README.md` |
 | `hub_subscribe` | `hub subscribe [--global \| --repo <dir>] [--hub <n>] [--hub-path <dir>] [--remote <uri>] [--transport <id>] [--packs a,b] [--include <r>...] [--exclude <r>...] [--ref <ref>] [--replace] [--before <h> \| --after <h> \| --position <n>] [--no-pull] [--force] [--fetch]` / `hub unsubscribe <name>` / `hub reorder <h1,h2,...>` | MCP `action: "subscribe" \| "unsubscribe" \| "reorder"` to manage 1-to-many ordered hub subscriptions (streaming remote hubs directly into `.rules/hub/<origin-hub>/` without local git clones), write `hub-lock.json` v2, and sync projections |
 | `hub_sync` | `hub sync\|check [--global \| --repo <dir>] [--check] [--fetch] [--force]` / `hub push [--hub <n>] [--dry-run]` | Resolve the multi-hub + inheritance DAG, materialize subscribed `rules/` and `policies/` into `hub/<origin-hub>/` with SHA-256 tamper protection, compile projections, or push committed local hub updates to GitHub (`push: true`) |
+
+| `hub_doctor` | `hub doctor [--repo <dir> \| --all] [--fix] [--dry-run]` | Report hub settings that differ from the streaming standard (`local_binding`, `subscription_path`, `non_stream_transport`, and others). `fix: true` removes the ones that are safe to remove. `all: true` audits every registered repository. Exit code 1 when the engine ignores a setting. See [Guard against non-standard hub settings](../workflows/hub-and-packs.md#guard-against-non-standard-hub-settings). |
+| `hub_fanout` | `hub fanout [--hub <a,b>] [--remote <uri>] [--target <owner/name>...] [--only] [--delivery auto\|pr\|notify\|off] [--dry-run]` / `hub subscribers [--hub <a,b>] [--fetch]` / `hub runs [--limit <n>]` / `hub refresh` / `hub workflow --hub <name> --engine-ref <commit-or-tag>` | MCP `action: "run"` (default `dry_run: true`), `"subscribers"`, or `"runs"`. Deliver hub rule changes to every subscribing GitHub repository: commit to the default branch, or open a pull request and merge it as soon as the repository allows. See [Automatic Delivery of Hub Changes](../workflows/hub-and-packs.md#automatic-delivery-of-hub-changes). |
+| `hub_notices` | `hub notices [--repo <dir>] [--terminal <id>] [--channel user\|model] [--json]` | Return the one-line hub updates this terminal has not shown yet, and start the shared remote check when it is due. Reads local files only. |
+
+Every Rulebook MCP tool result also carries `hubNotices` when the repository has an update the model has not been told about.
 
 ## Optimization, Visual Network Dashboard & Harness Wizard Tools (8)
 
@@ -100,7 +106,11 @@ Served via `resources/list` and `resources/read`:
 | `GEMINI_CONFIG_DIR` | Override Google Antigravity global directory (default `~/.gemini/config`) |
 | `RULEBOOK_NO_OPTIMIZE_HINTS` | Set to `1` to suppress lifecycle optimization nudges in hooks, MCP responses, and pre-commit |
 | `RULEBOOK_NO_HOT_RELOAD` | Set to `1` (or pass `--no-hot-reload`) to bypass the built-in zero-drop `mcp` / `dashboard` hot-reload supervisor and run in a single worker process |
-| `RULEBOOK_HUB_TRANSPORT` | Optional default hub transport override (`auto` \| `stream` \| `github` \| `gist` \| `gitlab` \| `ssh` \| `gdrive` \| `s3` \| `r2` \| `https` \| `git`) |
+| `RULEBOOK_HUB_TRANSPORT` | Optional default hub transport override (`auto` \| `stream` \| `github` \| `gist` \| `gitlab` \| `ssh` \| `gdrive` \| `s3` \| `r2` \| `https`). `git` and `local` are ignored unless `RULEBOOK_HUB_SOURCES=all` |
+| `RULEBOOK_HUB_SOURCES` | Streaming is the only enabled hub source. Set to `all` to switch local hub directories, local bindings, registry paths and `git` clones back on for one command |
+| `RULEBOOK_HUB_FANOUT` | How automatic delivery of hub changes runs: `background` (default, detached process), `inline` (before the triggering command returns), or `off` (no delivery and no remote check) |
+| `RULEBOOK_NO_HUB_NOTICES` | Set to `1` to suppress the one-line hub update notices in hooks and MCP tool results |
+| `RULEBOOK_GITHUB_WRITE_DELAY_MS` | Pause between GitHub writes during delivery, in milliseconds (default `1000`) |
 | `RULEBOOK_GITHUB_TOKEN` | Token for cloneless GitHub / Gist streaming (falls back to `GITHUB_TOKEN`, `GH_TOKEN`, `gh auth token`, `git credential fill`, or anonymous `codeload`) |
 | `RULEBOOK_GITLAB_TOKEN` | Token for cloneless GitLab streaming (falls back to `GITLAB_TOKEN`, `GL_TOKEN`, or `git credential fill`) |
 | `RULEBOOK_GDRIVE_TOKEN` | OAuth Bearer token for Google Drive v3 folder/file streaming & writes (falls back to `GOOGLE_OAUTH_ACCESS_TOKEN`, `GOOGLE_API_KEY`, `gcloud auth`, or zero-auth shared archive links) |

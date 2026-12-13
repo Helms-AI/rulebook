@@ -6,8 +6,8 @@ status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T05:52:47Z"
-stale_after: "2027-06-11T05:52:47Z"
+  at: "2026-12-13T20:30:00Z"
+stale_after: "2027-06-11T20:30:00Z"
 ---
 
 # Centralized Hubs & Packs
@@ -87,13 +87,54 @@ node scripts/rulebook.mjs hub subscribe --hub team-plugin-hub --packs plugin-ful
 
 ## Hub Resolution Order
 
-When `hub_browse`, `hub_store`, `hub_subscribe`, `hub_extend`, or `hub_sync` resolves a hub directory (`resolveHub` in `lib/hub.mjs`), it checks sources in strict priority order:
+Rulebook reads and writes hubs by streaming only. `resolveHub` in `lib/hub.mjs` accepts two sources:
 
-1. **Explicit `hub_path`** passed to the tool or `--hub-path` CLI flag.
-2. **Machine-local project binding** in gitignored `.rules/local.json` under `hubLocalPaths.<hubName>`.
-3. **Global hub registry** in `~/.config/rulebook/config.json` under `hubs.<name>.path` (honoring `RULEBOOK_HOME` / `XDG_CONFIG_HOME`).
-4. **Relative `path`** declared on the hub entry in `.rules/config.json` or parent `extends` (only non-absolute paths).
-5. **Cloneless Remote Stream (`lib/transports/`)** — streams `rulebook-hub.json`, `packs/*.json`, `rules/**/*.md`, and `policies/*.json` directly into memory (`sourceType: "stream"`) with **zero `git clone`** on disk across 8 remote schemes (`github`, `gist`, `gitlab`, `ssh`, `gdrive`, `s3`, `r2`, `https`), falling back to `~/.config/rulebook/cache/<hub>` only for `file://` or explicit `--transport git` remotes.
+1. A `stream://` URI that an earlier call in the same process returned.
+2. A streamable remote: `github`, `gist`, `gitlab`, `ssh`, `gdrive`, `s3`, `r2`, or `https`. The remote comes from the call (`--remote` / `hub_remote`), the subscription in `.rules/config.json`, or the machine hub registry, in that order.
+
+Rulebook streams `rulebook-hub.json`, `packs/*.json`, `rules/**/*.md`, and `policies/*.json` into memory (`sourceType: "stream"`). It makes no `git clone`.
+
+### Switched-off hub sources
+
+Four older sources are switched off. Their code remains, but Rulebook does not use them:
+
+| Source | Where it was set | What Rulebook does now |
+| :--- | :--- | :--- |
+| Explicit local hub directory | `--hub-path` / `hub_path` | Refuses with `hub_source_disabled` |
+| Machine-local binding | `.rules/local.json` `hubLocalPaths.<hub>` | Ignores it, streams the remote, and warns |
+| Registry path | `~/.config/rulebook/config.json` `hubs.<name>.path` | Ignores it, streams the remote, and warns |
+| Relative path or `git` clone | `path` or `transport: "git"` on a subscription | Ignores it when a remote exists; otherwise refuses |
+
+Set `RULEBOOK_HUB_SOURCES=all` to switch them back on for one command. `hub init <dir>` still scaffolds a hub directory, which you then publish to a remote.
+
+### Guard against non-standard hub settings
+
+A repository that still carries one of these settings gets the streamed hub, not the local copy. The guard reports the difference so it does not go unnoticed:
+
+```bash
+# Report this repository's non-standard hub settings (exit code 1 when the engine ignores any)
+node scripts/rulebook.mjs hub doctor
+
+# Remove local bindings and non-streaming transport values; report what needs a person
+node scripts/rulebook.mjs hub doctor --fix
+
+# Audit every repository this machine has registered
+node scripts/rulebook.mjs hub doctor --all
+```
+
+| Finding | Meaning | `--fix` |
+| :--- | :--- | :--- |
+| `local_binding` | `.rules/local.json` binds a subscribed hub to a local checkout | Removes the binding |
+| `unused_local_binding` | A binding names a hub this repository does not subscribe to | Removes the binding |
+| `non_stream_transport` | A subscription sets `transport` to `git` or `local` | Removes `transport` |
+| `subscription_path` | A subscription names a local `path` | Removes `path` when a remote exists |
+| `missing_remote` | A subscription has no streamable remote anywhere | Needs a person |
+| `unstreamable_remote` | No streaming transport can read the remote | Needs a person |
+| `remote_mismatch` | The repository and the machine registry name different remotes | Needs a person |
+| `registry_path` | The machine registry holds a local path for the hub | Needs a person |
+| `transport_env_override` | `RULEBOOK_HUB_TRANSPORT` is set to `git` or `local` | Unset the variable |
+
+`hub check` (`hub sync --check`) also fails on any finding the engine ignores, so CI catches it. `rules_status` reports the same findings under `project.hubSources`. The MCP tool is `hub_doctor`.
 
 ## Cloneless Multi-Provider Streaming Transports
 
@@ -125,10 +166,124 @@ node scripts/rulebook.mjs hub subscribe --remote r2://helms-rules/org-hub.tar.gz
 
 ## Portable Subscription & Lockfile v2
 
-- Committed `.rules/config.json` v3 stores only portable hub subscription fields inside `hubs[]` (`enabled`, `name`, optional `remote`, optional relative `path`, optional `ref`, `packs`, `include`, `exclude`) — **never** machine-specific absolute or `~/` paths. When you pass `--hub-path` / `hub_path`, `hub_subscribe` registers that local checkout in `~/.config/rulebook/config.json` and records `hubLocalPaths.<hubName>` in gitignored `.rules/local.json`.
+- Committed `.rules/config.json` v3 stores only portable hub subscription fields inside `hubs[]` (`enabled`, `name`, `remote`, optional `ref`, `packs`, `include`, `exclude`) — **never** machine-specific absolute or `~/` paths. Give every subscription a streamable `remote`. A `--hub-path` / `hub_path` subscription is refused unless `RULEBOOK_HUB_SOURCES=all` is set.
 - `rules_audit` reports an error (`hub_absolute_path_in_config`) if an absolute, `~/`, or Windows drive path is ever committed into `.rules/config.json`.
 - `hub_sync` (and `hub_subscribe` with default `pull: true`) resolves the full hub DAG, writes `.rules/hub-lock.json` **v2** (storing `resolvedOrder`, per-hub metadata/commits, and per-file `originHub`, `source`, `sha256`, and `locked` flags), prunes unsubscribed hub files, and immediately compiles all harness projections.
 - Because `resolvedOrder` and `locked` metadata are persisted in `hub-lock.json` v2, standalone `.rules/sync.mjs --check` enforces identical layer precedence and policy locks completely offline in CI without network access or git checkouts.
+
+## Automatic Delivery of Hub Changes
+
+When a hub rule changes, Rulebook brings every subscribing repository up to date. It writes to a repository only when the change alters that repository's files.
+
+### What starts a delivery
+
+| Trigger | When |
+| :--- | :--- |
+| A hub write made with Rulebook | After `hub store`, `hub store-policy`, `hub extend`, `hub push`, and `hub export-personal` (MCP: `hub_store`, `hub_extend`, `hub_sync` push, `hub_init` from global) |
+| A hub change made elsewhere | The shared remote check finds a new hub commit (see [Lifecycle events](#lifecycle-events-and-the-shared-remote-check)) |
+| The hub's own workflow | On every push to the hub's default branch (see [Hub workflow](#hub-workflow-for-changes-made-on-github)) |
+| A person | `node scripts/rulebook.mjs hub fanout [--hub <a,b>] [--dry-run]` |
+
+### Which repositories receive it
+
+Rulebook delivers to GitHub repositories from two lists:
+
+- **Local checkouts** this machine has registered that subscribe to the hub. Rulebook reads each checkout's `origin` remote.
+- **`subscribers`** in the hub's `rulebook-hub.json`: an array of `"owner/name"` strings. The hub workflow uses this list, because a CI runner has no machine registry.
+
+`hub subscribers [--hub <a,b>] [--fetch]` prints the combined list.
+
+### How a repository is checked and updated
+
+1. **One batched read.** One GraphQL request per 25 repositories returns each default branch head, its permissions, `.rules/config.json` and `.rules/hub-lock.json`.
+2. **Filter.** Rulebook skips a repository that is archived, has no `.rules/config.json`, does not subscribe to the hub, sets `hubSync.delivery` to `off`, needs a newer Rulebook than the one running, gives the token no write access, or already holds the hub's current files. A skipped repository costs no further request.
+3. **Plan.** Rulebook streams the repository, runs the same pull and projection compile as `hub sync` in a temporary copy, and compares the result. A hub commit that changes no file in this repository ends here.
+4. **Deliver.** Rulebook commits the changed files with the Git Data API. It keeps file modes and leaves out new files the repository git-ignores.
+
+### Delivery ladder
+
+Rulebook tries each step in order and stops at the first that works, so the update reaches the default branch as fast as the repository allows:
+
+| Step | Result status | When |
+| :--- | :--- | :--- |
+| Commit to the default branch | `committed` | The branch accepts a direct push |
+| Pull request, merged at once | `pr-merged` | The branch requires a pull request |
+| Pull request set to auto-merge | `pr-auto-merge` | Checks must pass first and the repository allows auto-merge |
+| Pull request left open | `pr-open` | Checks or reviews must pass and auto-merge is off; a person merges it |
+
+The pull request uses one rolling branch, `rulebook/hub-sync`. A second run for the same hub commit reuses the open pull request and its commit, so its checks do not restart. A commit to the default branch triggers that repository's own workflows, as any commit does.
+
+### Settings
+
+Machine-wide settings live under `hubSync` in `~/.config/rulebook/config.json`:
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `onChange` | `"auto"` | `auto` uses the delivery ladder. `pr` always opens a pull request and leaves it. `notify` writes nothing and tells terminals an update is available. `off` disables delivery. |
+| `localPull` | `"safe"` | After a delivery lands, fast-forward a local checkout that is on the default branch with no uncommitted change. `off` never touches a checkout. |
+| `checkIntervalSeconds` | `300` | Shortest time between shared remote checks (minimum 60). |
+| `branch` | `"rulebook/hub-sync"` | Branch used for delivery pull requests. |
+| `rateLimitReserve` | `200` | Delivery stops when fewer GitHub requests than this remain. |
+
+One repository can choose its own mode with `"hubSync": { "delivery": "auto" | "pr" | "notify" | "off" }` in its committed `.rules/config.json`. `hub fanout --delivery <mode>` overrides both for one run.
+
+### GitHub request limits
+
+- Unchanged repositories cost one share of a batched GraphQL request.
+- The shared remote check sends one conditional request per hub. GitHub answers `304 Not Modified` when nothing moved, which does not count against the limit.
+- Writes run one at a time with a one-second pause (`RULEBOOK_GITHUB_WRITE_DELAY_MS`).
+- On `429`, `retry-after`, an exhausted limit or a secondary rate limit, Rulebook stops, records the wait, and sends nothing until it is over.
+
+### Lifecycle events and the shared remote check
+
+Every harness calls one function, `onLifecycleEvent`, at each lifecycle point it offers. The call reads a few local files, never waits on the network, and returns the update lines this terminal has not shown yet.
+
+| Harness | Lifecycle points |
+| :--- | :--- |
+| Claude Code | Session start, a 30-second timer, and each submitted prompt (`hooks/register.tsx`) |
+| Antigravity | `SessionStart` and `PostToolUse` command hooks (`scripts/hook.mjs`) |
+| Codex, Cursor, Copilot, Windsurf | MCP server start and every Rulebook MCP tool call |
+| Any shell | `node scripts/rulebook.mjs hub notices` |
+
+The same call starts the remote check when it is due. All sessions on a machine share one schedule and one lease, so one detached process (`hub refresh`) checks, however many sessions are open. `hub runs` lists recent deliveries.
+
+### One-line updates in terminals
+
+Each terminal that was open when its repository received an update shows one line, once:
+
+```text
+rulebook: 1 rule file updated from team-hub · committed to main bf799b9 · pulled here
+rulebook: 1 rule file updated from team-hub · committed to main bf799b9 · run git pull here (not pulled: uncommitted changes)
+rulebook: 1 rule file updated from team-hub · merged PR #1 into main · run git pull here
+rulebook: 1 rule file from team-hub waiting · PR #1 merges itself when checks pass
+rulebook: 1 rule file from team-hub waiting · PR #1 needs a person: https://github.com/acme/app/pull/1
+rulebook: rules updated here · 1 changed from team-hub · global/testing.md
+rulebook: hub config here differs from the standard · 1 finding, 1 ignored by the engine · run rulebook hub doctor --fix
+```
+
+| Surface | How the line appears |
+| :--- | :--- |
+| Claude Code in a terminal | A dim transcript line (`$.ui.log`), not sent to the model |
+| Claude desktop app, VS Code | The host receives the same line as a `ui_log` message. Claude is also told with the next prompt and passes the line on, so it reaches the person even where a host does not draw log lines. |
+| Antigravity | The hook prints the line |
+| Codex, Cursor, Copilot, Windsurf | `hubNotices` on the next Rulebook MCP tool result |
+
+Set `RULEBOOK_NO_HUB_NOTICES=1` to switch the lines off. Set `RULEBOOK_HUB_FANOUT=off` to switch off automatic delivery and the remote check; `inline` runs delivery before the triggering command returns, and `background` (the default) runs it in a detached process.
+
+### Hub workflow for changes made on GitHub
+
+A rule merged in the hub on github.com reaches subscribers through the hub's own workflow:
+
+```bash
+# Print the workflow; commit it to the hub as .github/workflows/rulebook-fanout.yml
+node scripts/rulebook.mjs hub workflow --hub team-hub --engine-ref <commit-or-tag>
+```
+
+1. List each subscriber as `"owner/name"` under `subscribers` in `rulebook-hub.json`.
+2. Create the Actions secret `RULEBOOK_FANOUT_TOKEN`: a token that can read the hub and write contents and pull requests in every subscriber.
+3. Pin `--engine-ref` to a commit or tag of the Rulebook engine that includes `hub fanout`. The workflow runs that code with the token, so do not follow a branch.
+
+The workflow runs `hub fanout --hub <name> --remote github:<hub repository> --origin workflow`. It uses the same delivery ladder.
 
 ## Storing & Promoting Rules (`hub_store`)
 

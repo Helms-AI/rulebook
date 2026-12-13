@@ -1,3 +1,4 @@
+import './helpers/legacy-hub-sources.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -131,9 +132,12 @@ test('MCP stdio server serves initialize, resources, docs_* tools, and full rule
     assert.equal(byId.get(1).result.serverInfo.name, 'rulebook');
     assert.equal(byId.get(2).result.resources.length, 17);
     assert.match(byId.get(3).result.contents[0].text, /trigger: glob/);
-    assert.equal(byId.get(4).result.tools.length, 35);
+    assert.equal(byId.get(4).result.tools.length, 38);
     const toolNames = new Set(byId.get(4).result.tools.map((t) => t.name));
     for (const expected of [
+      'hub_notices',
+      'hub_doctor',
+      'hub_fanout',
       'rulebook_open_dashboard',
       'rulebook_dashboard_watch',
       'rules_bootstrap',

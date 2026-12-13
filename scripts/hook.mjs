@@ -3,12 +3,16 @@
 //   - session-start: idempotent global + workspace bootstrap & drift auto-absorb (fail-open)
 //   - post-tool:     detects direct edits to native harness files -> auto-absorbs + notifies user (fail-open)
 //   - pre-tool:      deterministic Policy Guard via policy-guard@1 SPI pipeline (fail-closed)
+// session-start and post-tool also print the hub rule updates this terminal has not shown yet
+// (one line each) and start the shared check for hub changes when it is due. Both read local
+// files only, so they add no network wait to a hook.
 import fs from 'node:fs';
 import path from 'node:path';
 import { absorbHarnessChanges } from '../lib/adopt.mjs';
 import { classifyHarnessFile } from '../lib/adapters.mjs';
 import { bootstrapRulebook } from '../lib/bootstrap.mjs';
 import { resolveHarnessHomes, resolveRepoRoot } from '../lib/config.mjs';
+import { onLifecycleEvent } from '../lib/hub-fanout.mjs';
 import { evaluateLifecycleNudge, isGitRuleRelevantCommand } from '../lib/nudges.mjs';
 import {
   evaluateCommandAgainstPolicies,
@@ -47,19 +51,39 @@ function parseHookInput({ strict = false } = {}) {
   }
 }
 
-function emitContext(harness, eventName, text) {
-  if (!text) return;
+function emitContext(harness, eventName, text, userLines = []) {
+  const combined = [text, ...userLines].filter(Boolean).join('\n');
+  if (!combined) return;
   if (harness === 'claude') {
     process.stdout.write(
       `${JSON.stringify({
+        // systemMessage is shown to the person; additionalContext goes to the model.
+        ...(userLines.length > 0 ? { systemMessage: userLines.join('\n') } : {}),
         hookSpecificOutput: {
           hookEventName: eventName,
-          additionalContext: text,
+          additionalContext: combined,
         },
       })}\n`,
     );
   } else {
-    process.stdout.write(`${text}\n`);
+    process.stdout.write(`${combined}\n`);
+  }
+}
+
+// Hub rule updates this terminal has not shown yet. Advisory: any failure yields no lines.
+function hubUpdateLines(point, repoRoot, payload) {
+  if (process.env.RULEBOOK_NO_HUB_NOTICES === '1') return [];
+  try {
+    const sessionId = payload.session_id || payload.sessionId || payload.conversation_id || null;
+    return onLifecycleEvent({
+      point,
+      repoRoot,
+      terminalId: sessionId ? `session-${sessionId}` : `hook-${process.ppid}`,
+      channel: 'user',
+      minIntervalMs: 0,
+    }).lines;
+  } catch {
+    return [];
   }
 }
 
@@ -130,19 +154,23 @@ function main({ event, harness }) {
   const repoRoot = resolveRepoRoot(cwd);
 
   if (event === 'session-start') {
-    if (process.env.RULEBOOK_NO_AUTO_BOOTSTRAP === '1') return;
     const isGit = fs.existsSync(path.join(repoRoot, '.git'));
-    const res = bootstrapRulebook({
-      scope: 'both',
-      repoRoot: isGit ? repoRoot : null,
-      auto: true,
-    });
-    const nudge = evaluateLifecycleNudge({
-      point: 'session-start',
-      repoRoot: isGit ? repoRoot : null,
-    });
-    const messages = [res.notification, nudge.shouldNudge ? nudge.text : null].filter(Boolean);
-    if (messages.length > 0) emitContext(harness, 'SessionStart', messages.join('\n'));
+    const messages = [];
+    if (process.env.RULEBOOK_NO_AUTO_BOOTSTRAP !== '1') {
+      const res = bootstrapRulebook({
+        scope: 'both',
+        repoRoot: isGit ? repoRoot : null,
+        auto: true,
+      });
+      const nudge = evaluateLifecycleNudge({
+        point: 'session-start',
+        repoRoot: isGit ? repoRoot : null,
+      });
+      messages.push(...[res.notification, nudge.shouldNudge ? nudge.text : null].filter(Boolean));
+    }
+    // After the bootstrap, so the first look takes the freshly synced rules as its starting point.
+    const hubLines = isGit ? hubUpdateLines('session-start', repoRoot, payload) : [];
+    emitContext(harness, 'SessionStart', messages.join('\n'), hubLines);
     return;
   }
 
@@ -150,22 +178,25 @@ function main({ event, harness }) {
     const toolName = String(payload.tool_name || payload.tool || '').toLowerCase();
     const input = payload.tool_input || payload.input || {};
     const cmd = input.command || input.CommandLine || null;
+    const hubLines = hubUpdateLines('post-tool', repoRoot, payload);
 
     if (cmd && (toolName === '' || toolName.includes('bash') || toolName.includes('command') || toolName.includes('shell'))) {
-      if (!isGitRuleRelevantCommand(String(cmd))) return;
-      const gitNudge = evaluateLifecycleNudge({
-        point: 'post-git-command',
-        repoRoot,
-        command: String(cmd),
-      });
-      if (gitNudge.shouldNudge && gitNudge.text) {
-        emitContext(harness, 'PostToolUse', gitNudge.text);
-      }
+      const gitNudge = isGitRuleRelevantCommand(String(cmd))
+        ? evaluateLifecycleNudge({
+            point: 'post-git-command',
+            repoRoot,
+            command: String(cmd),
+          })
+        : null;
+      emitContext(harness, 'PostToolUse', gitNudge?.shouldNudge && gitNudge.text ? gitNudge.text : '', hubLines);
       return;
     }
 
     const target = input.file_path || input.Path || input.path || input.TargetFile || null;
-    if (!target || typeof target !== 'string') return;
+    if (!target || typeof target !== 'string') {
+      emitContext(harness, 'PostToolUse', '', hubLines);
+      return;
+    }
     const homes = resolveHarnessHomes();
     const info = classifyHarnessFile(target, { repoRoot, harnessHomes: homes });
     const messages = [];
@@ -185,7 +216,7 @@ function main({ event, harness }) {
     if (editNudge.shouldNudge && editNudge.text) {
       messages.push(editNudge.text);
     }
-    if (messages.length > 0) emitContext(harness, 'PostToolUse', messages.join('\n'));
+    emitContext(harness, 'PostToolUse', messages.join('\n'), hubLines);
     return;
   }
 
