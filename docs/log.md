@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Typed [hot reload](workflows/local-development.md), retained healthy MCP workers after failed handshakes and fixed dashboard port reuse and custom HTML notifications.
 - Strictly typed [hub locators and archive codecs](workflows/hub-and-packs.md#cloneless-multi-provider-streaming-transports), added Unicode archive tests and rejected missing Drive identifiers.
 - Added [mutation testing](workflows/local-development.md#mutation-testing) for routing, simulation, governance and SPI dispatch. Impact reports index active rules and replacements once per workspace.
 - Added [interrupted sync recovery](workflows/projections-and-ci.md#applying-a-change) for project, global and embedded sync with process termination tests.

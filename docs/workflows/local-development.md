@@ -6,8 +6,8 @@ status: stable
 tags: [development, testing, mcp, hot-reload, packaging, pre-commit, hooks, website]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T21:35:00Z"
-stale_after: "2027-06-11T21:35:00Z"
+  at: "2026-12-13T21:45:00Z"
+stale_after: "2027-06-11T21:45:00Z"
 ---
 
 # Local Development & Zero-Install Testing
@@ -94,6 +94,8 @@ Both `node scripts/rulebook.mjs mcp` and `node scripts/rulebook.mjs dashboard` r
 1. **Zero-Drop Stdio MCP Hot-Swap**: Keeps the parent MCP host's (`Antigravity`, `Claude Code`, `Codex`, `Cursor`) `stdin`/`stdout` pipes permanently connected while watching `lib/`, `scripts/`, `references/`, `capabilities.json`, and `package.json`. Edited JS/ESM files are syntax-checked via `node --check` before swapping (so mid-save syntax errors never crash the active worker), the `initialize` handshake is replayed silently to the new worker, parked `rulebook_dashboard_watch` long-polls migrate seamlessly, in-flight tool calls drain cleanly, and MCP `notifications/tools/list_changed` + `notifications/resources/list_changed` fire automatically.
 2. **Automatic `studio/*` Rebuild & Live CSS/Bundle Hot-Reload**: When `studio/*.ts`, `studio/styles.css`, `studio/build-dashboard.mjs`, or `assets/logo.svg` changes and `esbuild` is available, the supervisor automatically rebuilds `assets/dashboard.html` in the background. Stylesheet-only changes hot-swap `<style>` live in-DOM (`ui-css` over SSE and `uiCss` over SEP-1865 `rulebook_dashboard_watch`) with zero page or pane reload; script changes trigger automatic `ui-reload` in browser tabs and a rebuild toast in SEP-1865 panes.
 3. **Port-Preserving `rulebook dashboard` Supervisor**: Restarts the local HTTP + SSE server on the exact same bound TCP port whenever `lib/*.mjs` or `scripts/*.mjs` changes, without opening duplicate browser tabs.
+
+The supervisor keeps the active MCP worker when the replacement rejects initialization, exits during initialization or misses the three-second handshake deadline. On dashboard restart or shutdown it waits for the old worker to exit, forcing termination after two seconds if necessary. Changes to a custom `RULEBOOK_DASHBOARD_HTML` file also trigger a UI refresh when that file shares the bundled dashboard directory.
 
 ## Website development
 
