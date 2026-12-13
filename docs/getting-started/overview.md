@@ -5,9 +5,9 @@ description: Zero-dependency cross-harness rules manager, centralized hub engine
 status: stable
 tags: [overview, rulebook, claude, codex, antigravity, architecture]
 generated:
-  by: rulebook/0.8.0
-  at: "2026-12-13T19:00:00Z"
-stale_after: "2027-06-11T19:00:00Z"
+  by: rulebook/0.9.0
+  at: "2026-12-13T20:35:00Z"
+stale_after: "2027-06-11T20:35:00Z"
 ---
 
 # Rulebook Overview

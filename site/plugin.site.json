@@ -1,7 +1,7 @@
 {
   "name": "rulebook",
   "displayName": "Rulebook",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "headline": "Author agent rules & policies once, compile across 6 harnesses",
   "summary": "Zero-dependency canonical rules with strictly typed glob conversion, executable security policies, centralized hub engine, Harness SPI provider with typed dispatch and budget-aware context, and provider reference MCP server for Claude Code, OpenAI Codex, Google Antigravity, Cursor, GitHub Copilot, and Windsurf.",
   "marketplace": "ryanhelms/marketplace",
@@ -112,6 +112,11 @@
     }
   ],
   "releases": [
+    {
+      "version": "0.9.0",
+      "date": "2026-12-13",
+      "summary": "Preview rule applicability and local hub impact, check rule relationships and review dates, and verify projection writes with rollback on failure. Adds typed SPI dispatch, safer managed sections and complete MCP tool smoke tests."
+    },
     {
       "version": "0.8.0",
       "date": "2026-12-12",

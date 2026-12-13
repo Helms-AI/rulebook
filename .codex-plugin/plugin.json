@@ -1,6 +1,6 @@
 {
   "name": "rulebook",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Canonical cross-harness rules manager (project, global, and optional centralized hub repos) and provider reference MCP server for Claude Code, OpenAI Codex, and Google Antigravity.",
   "author": {
     "name": "ryanhelms"

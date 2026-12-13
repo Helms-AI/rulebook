@@ -5,9 +5,9 @@ description: Automate Rulebook tidiness across rules, storage, centralized hubs,
 status: stable
 tags: [optimize, wizard, hygiene, registry, hubs, storage, policies, nudges]
 generated:
-  by: rulebook/0.8.0
-  at: "2026-12-13T05:52:47Z"
-stale_after: "2027-06-11T05:52:47Z"
+  by: rulebook/0.9.0
+  at: "2026-12-13T20:35:00Z"
+stale_after: "2027-06-11T20:35:00Z"
 ---
 
 # Optimization, Machine Registry & Lifecycle Nudges

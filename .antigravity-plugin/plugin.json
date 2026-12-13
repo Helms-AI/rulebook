@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "rulebook",
   "displayName": "Rulebook",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Canonical cross-harness rules, executable policies, cloneless multi-provider hubs, optimization wizard, and interactive Network Dashboard.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

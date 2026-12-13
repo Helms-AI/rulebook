@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Released `0.9.0`. Preview rule applicability and local hub impact, check rule relationships and review dates, and verify projection writes with rollback on failure. Adds typed SPI dispatch, safer managed sections and complete MCP tool smoke tests.
 - Exercised all 37 [MCP tools](reference/cli-and-mcp.md) over stdio and fixed early shutdown during dashboard watches.
 - Expanded [CLI regression coverage](workflows/local-development.md#typed-regression-tests) and added coverage gates for runtime sources and five critical modules. Added strict types for glob conversion and streamed hook input for delayed events.
 - Added [verified file replacements](workflows/projections-and-ci.md#applying-a-change) with reverse-order recovery for failed project, global and standalone synchronization.

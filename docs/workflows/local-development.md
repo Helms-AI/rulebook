@@ -5,9 +5,9 @@ description: Test, validate, and debug Rulebook directly from a local git checko
 status: stable
 tags: [development, testing, mcp, hot-reload, packaging, pre-commit, hooks, website]
 generated:
-  by: rulebook/0.8.0
-  at: "2026-12-13T20:00:00Z"
-stale_after: "2027-06-11T20:00:00Z"
+  by: rulebook/0.9.0
+  at: "2026-12-13T20:35:00Z"
+stale_after: "2027-06-11T20:35:00Z"
 ---
 
 # Local Development & Zero-Install Testing
