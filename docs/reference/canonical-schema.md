@@ -6,8 +6,8 @@ status: stable
 tags: [schema, frontmatter, config, globs, specification]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T20:45:00Z"
-stale_after: "2027-06-11T20:45:00Z"
+  at: "2026-12-13T22:45:00Z"
+stale_after: "2027-06-11T22:45:00Z"
 ---
 
 # Canonical Schema & Frontmatter
@@ -92,6 +92,12 @@ Write standard repo-relative globs in `paths:` (e.g. `src/api/**/*.{ts,tsx}`):
 - **Syntax validation:** Unclosed `[` brackets and unmatched `{` / `}` braces produce errors (escape literal `[` as `\[`); leading `./` and Windows backslashes produce warnings.
 - **Claude Code brace budget:** All `{a,b}` brace groups across a rule's `paths:` share a hard limit of **`1,000` expanded patterns** and **`4 MiB`** (`4,194,304` bytes). Exceeding this limit fails `upsert` / `sync` / `audit` because Claude leaves over-budget braces literal.
 - **Antigravity translation (`toAntigravityGlobs`):** Automatically expands `{a,b}` brace groups into separate comma-separated entries, strips leading `./`, prefixes workspace-relative paths containing `/` with `**/` (Antigravity matches against absolute paths and bare filenames), warns when normalizing root-anchored `/...` Claude globs, and deduplicates preserving order into a single double-quoted `globs: "..."` string.
+
+## Executable policy documents
+
+Rulebook validates each JSON document in `.rules/policies/` and the global policies directory before loading it. A policy has a lowercase `id` and a nonempty `rules` array. The four supported rule kinds are `command`, `network`, `host_executable` and `file_write`. Optional command samples in `match` and `not_match` accept arrays of command strings or argument vectors. Rulebook reports malformed fields alongside valid sibling policies.
+
+Policy writes replace a single file atomically. Claude settings merges preserve existing user-owned permissions, including entries identical to a requested permission. Invalid permissions stop the merge. File evaluations rank the built-in `forbidden` decision alongside `deny`, above `prompt` and `allow`.
 
 ## Project Configuration (`.rules/config.json` v3)
 

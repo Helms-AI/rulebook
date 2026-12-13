@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Typed [executable policy documents](reference/canonical-schema.md#executable-policy-documents), protected existing Claude permissions and corrected file decision precedence.
 - Batched [machine registry](workflows/optimization-and-hygiene.md) writes during directory scans and corrected stale workspace subscriptions.
 - Added typed configuration validation and recoverable [project and global configuration migration](workflows/global-and-migration.md), with interruption tests after each file replacement.
 - Split [Harness SPI discovery, registration and policy evaluation](getting-started/overview.md#harness-spi-dispatch) into typed modules and tested version ranking, binding precedence and transport fallback.
