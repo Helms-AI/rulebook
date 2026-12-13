@@ -41,6 +41,7 @@
     "lib/spi-decode.mjs",
     "lib/spi-directory.mjs",
     "lib/spi-discovery.mjs",
+    "lib/registry.mjs",
     "lib/spi-dispatch.mjs",
     "lib/spi-port.mjs",
     "lib/spi-registration.mjs",

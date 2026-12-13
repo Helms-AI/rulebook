@@ -61,7 +61,7 @@
     {
       "kind": "skill",
       "name": "rulebook-optimize",
-      "summary": "Interactive optimization wizard with typed scorecards across rules, storage, machine-tracked hubs, and executable policies with backup-first auto-fixes."
+      "summary": "Interactive optimization wizard with batched workspace discovery and typed scorecards across rules, storage, machine-tracked hubs, and executable policies with backup-first auto-fixes."
     },
     {
       "kind": "skill",

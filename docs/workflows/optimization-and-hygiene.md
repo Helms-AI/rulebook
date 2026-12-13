@@ -6,8 +6,8 @@ status: stable
 tags: [optimize, wizard, hygiene, registry, hubs, storage, policies, nudges]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T21:55:00Z"
-stale_after: "2027-06-11T21:55:00Z"
+  at: "2026-12-13T22:40:00Z"
+stale_after: "2027-06-11T22:40:00Z"
 ---
 
 # Optimization, Machine Registry & Lifecycle Nudges
@@ -21,6 +21,8 @@ Rulebook automatically maintains a local, non-project machine registry at `~/.co
 - **Tracked Workspaces (`workspaces`):** Automatically recorded whenever `bootstrap`, `init`, `sync`, `adopt`, `audit`, `status`, `hub subscribe`, or `optimize` runs on an initialized project.
 - **Tracked Centralized Hubs (`hubs`):** Merged with `~/.config/rulebook/config.json` `hubs` and auto-recorded whenever hubs are initialized, registered, subscribed, or discovered—including reverse `subscribers[]` links back to local workspaces and `global`.
 - **Zero-Scan Default Intelligence:** Running `rulebook optimize` (or MCP `optimize`) with no flags defaults to the current directory **and** automatically cross-references every hub and subscriber tracked on the machine without scanning your filesystem.
+
+Each directory scan batches discoveries into one atomic registry replacement. Malformed entries are skipped individually. Refreshing a workspace removes its reverse links to disabled or removed subscriptions while retaining other subscribers. Logical names match case-insensitively and can select several workspaces with the same basename.
 
 ## Intelligent Target Selection (`cwd`, `--repo`, `--directory`)
 
