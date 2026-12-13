@@ -324,3 +324,39 @@ test('SPI registration isolation prevents RULEBOOK_HOME / HOME overrides without
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('merged contexts prioritize project IDs and preserve UTF-8 budgets for every truncation point', (t) => {
+  const root = makeTmpDir('rb-merged-context-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const repo = path.join(root, 'repo');
+  const env = {
+    HOME: root,
+    RULEBOOK_HOME: path.join(root, 'global'),
+    HARNESS_SPI_HOME: path.join(root, 'spi'),
+    CODEX_HOME: path.join(root, 'codex'),
+  };
+  assert.equal(initGlobal({ env, harnesses: ['codex'] }).ok, true);
+  assert.equal(initRepo(repo, { harnesses: ['codex'] }).ok, true);
+  const rule = { name: 'core', id: 'same-id', mode: 'always', body: 'Fixture', priority: 20 };
+  assert.equal(upsertGlobalRule({ ...rule, env, description: 'Global' }).ok, true);
+  assert.equal(upsertRule(repo, { ...rule, description: 'Project ✨' }).ok, true);
+  assert.equal(upsertRule(repo, { name: 'guide', mode: 'manual', description: 'Guide 🎨', body: 'Example' }).ok, true);
+  assert.equal(upsertRule(repo, { name: 'optional', mode: 'on-demand', description: 'Optional', body: 'Example' }).ok, true);
+  const context = { workspace: repo };
+  const effective = dispatchSpiRequest({ op: 'effective-rules', context }, { env });
+  assert.equal(effective.ok, true);
+  assert.deepEqual(effective.result.rules.filter((r) => r.id === rule.id).map((r) => r.title), ['Project ✨']);
+  const global = dispatchSpiRequest({ op: 'effective-rules', context, params: { repoRoot: null } }, { env });
+  assert.equal(global.result.rules[0].title, 'Global');
+  let sawFooter = false;
+  for (let maxTokens = 1; maxTokens <= 100; maxTokens++) {
+    const result = dispatchSpiRequest({ contract: 'context-provider@1', op: 'collect', context, params: { maxTokens } }, { env });
+    assert.equal(result.ok, true);
+    const [item] = result.result.items;
+    assert.ok(item.tokens <= maxTokens);
+    assert.equal(item.tokens, Math.ceil(Buffer.byteLength(item.markdown) / 4));
+    assert.doesNotMatch(item.markdown, /\uFFFD/);
+    if (item.markdown.includes('omitted')) sawFooter = true;
+  }
+  assert.ok(sawFooter);
+});

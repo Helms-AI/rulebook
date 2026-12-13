@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Added [typed SPI dispatch](getting-started/overview.md#harness-spi-dispatch), isolated handler registration, and incremental UTF-8 accounting for context budgets.
 - Added [typed CLI regressions](workflows/local-development.md#typed-regression-tests), corrected [shared targeting and managed sections](reference/canonical-schema.md#shared-project-instructions), and documented [standalone sync](reference/cli-and-mcp.md). Audits now count the largest applicable Codex instruction chain. Dashboard sync and optimization report verification failures.
 
 - Switched Rulebook and its site to the [public plugin-full pack](workflows/hub-and-packs.md) from `ryanhelms/rulebook-global-hub`. Regenerated the lock and projections for all four enabled harnesses, including the locked worktree and typing rules. Updated the [Quickstart](getting-started/quickstart.md) and command examples.
