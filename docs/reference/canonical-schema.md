@@ -6,8 +6,8 @@ status: stable
 tags: [schema, frontmatter, config, globs, specification]
 generated:
   by: rulebook/0.8.0
-  at: "2026-12-13T01:19:37Z"
-stale_after: "2027-06-11T01:19:37Z"
+  at: "2026-12-13T01:26:03Z"
+stale_after: "2027-06-11T01:26:03Z"
 ---
 
 # Canonical Schema & Frontmatter
@@ -129,6 +129,8 @@ claude plugin validate --strict .
 ```
 
 Sync prunes the previous import only if it was tracked and is still intact. Migration stops on local edits, linked paths or a conflicting scoped rule, even with `--force`. Review any untracked root `CLAUDE.md` separately. Existing `.claude/CLAUDE.md` notes, scoped rules and skills stay in place. To switch back, set `"claudeShim": "root"` and run `node .rules/sync.mjs`.
+
+If someone edits a generated import, `rulebook absorb` stops before writing canonical rules. This also applies while switching destinations or disabling Claude. Copy the intended instructions into a canonical rule, restore the original import and rerun sync.
 
 ### Supporting Files Under `.rules/`
 

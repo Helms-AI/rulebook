@@ -1,10 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { absorbHarnessChanges } from '../lib/adopt.mjs';
 import { auditRepo } from '../lib/auditor.mjs';
 import { applySync, buildEmbeddedSyncScript, initRepo, planProjections, upsertRule } from '../lib/compiler.mjs';
 import { normalizeGlobalConfig, validateGlobalConfig } from '../lib/config.mjs';
@@ -130,6 +131,45 @@ test('a manual destination or a linked parent blocks migration before any write'
 });
 
 for (const modified of ['CLAUDE.md', shim]) {
+  test(`absorption never imports edits to ${modified} into canonical project rules`, (t) => {
+    const root = project(t);
+    const file = join(root, modified);
+    const canonical = join(root, '.rules/core.md');
+    const config = join(root, '.rules/config.json');
+    const env = { ...process.env, HOME: root, RULEBOOK_HOME: join(root, 'config'), HARNESS_SPI_HOME: join(root, 'spi') };
+    if (modified === shim) {
+      configure(root, 'rules');
+      assert.equal(applySync(root).ok, true);
+    }
+    const absorb = (targetFiles = [file]) => absorbHarnessChanges({ repoRoot: root, targetFiles, env });
+    assert.equal(absorb().ok, true);
+    const before = readFileSync(canonical);
+    const files = readdirSync(join(root, '.rules'));
+    appendFileSync(file, 'Local note\n');
+    const edited = readFileSync(file);
+    const other = join(root, 'AGENTS.md');
+    appendFileSync(other, 'Another pending edit\n');
+    for (const target of [[file], [other], []]) {
+      const result = absorb(target);
+      assert.equal(result.ok, false);
+      assert.match(result.conflicts.join(' '), /Claude instruction shim/);
+      assert.equal(result.absorbedCount, 0);
+      assert.equal(result.backupId, null);
+      assert.deepEqual(readFileSync(canonical), before);
+      assert.deepEqual(readFileSync(file), edited);
+      assert.deepEqual(readdirSync(join(root, '.rules')), files);
+    }
+    // The old import is still protected after switching destinations or disabling Claude.
+    configure(root, modified === shim ? 'root' : 'rules');
+    assert.equal(absorb().ok, false);
+    writeFileSync(config, JSON.stringify({ ...JSON.parse(readFileSync(config, 'utf8')), harnesses: ['codex'] }));
+    assert.equal(absorb().ok, false);
+    assert.equal(applySync(root, { force: true }).ok, false);
+    assert.deepEqual(readFileSync(canonical), before);
+    assert.deepEqual(readFileSync(file), edited);
+    assert.deepEqual(readdirSync(join(root, '.rules')), files);
+  });
+
   test(`migration protects edits to the managed ${modified}`, (t) => {
     const root = project(t);
     configure(root, 'rules');
@@ -145,3 +185,50 @@ for (const modified of ['CLAUDE.md', shim]) {
     assert.equal(existsSync(join(root, modified === shim ? 'CLAUDE.md' : shim)), false);
   });
 }
+
+test('edited imports never become an extra absorbed rule in projects with multiple always rules', (t) => {
+  const root = project(t);
+  configure(root, 'rules');
+  assert.equal(upsertRule(root, {
+    name: 'shared', mode: 'always', description: 'Shared conventions', body: '# Shared rules',
+  }).ok, true);
+  const file = join(root, shim);
+  appendFileSync(file, 'Local note\n');
+  const result = absorbHarnessChanges({
+    repoRoot: root, targetFiles: [file],
+    env: { ...process.env, HOME: root, RULEBOOK_HOME: join(root, 'config'), HARNESS_SPI_HOME: join(root, 'spi') },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.absorbedCount, 0);
+  assert.equal(existsSync(join(root, '.rules/absorbed-claude-instructions.md')), false);
+});
+
+test('rollback protects a modified import when the manifest lost its shim marker', (t) => {
+  const root = project(t);
+  configure(root, 'rules');
+  assert.equal(applySync(root).ok, true);
+  const manifest = join(root, '.rules/.manifest.json');
+  const { files, version } = JSON.parse(readFileSync(manifest, 'utf8'));
+  writeFileSync(manifest, JSON.stringify({ files, version }));
+  const file = join(root, shim);
+  appendFileSync(file, 'Keep this note\n');
+  configure(root, 'root');
+  assert.equal(applySync(root, { force: true }).ok, false);
+  assert.equal(existsSync(join(root, 'CLAUDE.md')), false);
+  assert.match(readFileSync(file, 'utf8'), /Keep this note/);
+});
+
+test('the default destination keeps a pre-existing scoped rule at the optional import path', (t) => {
+  const root = project(t);
+  assert.equal(upsertRule(root, {
+    name: 'rulebook-agent-instructions', mode: 'glob', paths: ['src/**'],
+    description: 'Source conventions', body: 'Scoped text. '.repeat(64),
+  }).ok, true);
+  assert.equal(applySync(root, { check: true }).ok, true);
+  const file = join(root, shim);
+  const original = readFileSync(file);
+  assert.ok(original.length > 512);
+  configure(root, 'rules');
+  assert.match(applySync(root).errors.join(' '), /collides/);
+  assert.deepEqual(readFileSync(file), original);
+});

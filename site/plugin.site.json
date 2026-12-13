@@ -115,7 +115,7 @@
     {
       "version": "0.8.0",
       "date": "2026-12-12",
-      "summary": "Plugin repositories can move the Claude import of AGENTS.md to .claude/rules/ by setting claudeShim to rules. Existing projects keep their root CLAUDE.md by default."
+      "summary": "Plugin repositories can move the Claude import of AGENTS.md to .claude/rules/ by setting claudeShim to rules. Existing projects keep their root CLAUDE.md by default. Rulebook stops absorption if someone edits a generated import."
     },
     {
       "version": "0.7.1",
