@@ -13,6 +13,7 @@ const required = [
   'lib/globs.mjs',
   'lib/governance.mjs',
   'lib/guard-provider.mjs',
+  'lib/cli-options.mjs',
   'lib/optimizers/extraction.mjs',
   'lib/harness-registry.mjs',
   'lib/hub-catalog.mjs',

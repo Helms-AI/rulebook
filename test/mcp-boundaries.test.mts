@@ -1,0 +1,143 @@
+import test,{type TestContext} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,mkdirSync,rmSync,statSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Readable,PassThrough} from 'node:stream';
+import {handleRpc,serveMcp} from '../lib/mcp.mjs';
+import type {Options,Response} from '../lib/mcp-contracts.mjs';
+import {buildRulebookDashboardSnapshot,startDashboardServer,dashboardTab} from '../lib/dashboard.mjs';
+
+interface Fixture extends Options {defaultCwd:string;env:NodeJS.ProcessEnv;hub:string}
+function setup(t:TestContext):Fixture {
+  const root=mkdtempSync(join(tmpdir(),'rpc-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const defaultCwd=join(root,'project');
+  mkdirSync(join(defaultCwd,'.git'),{recursive:true});
+  return {defaultCwd,hub:join(root,'team'),env:{HOME:root,RULEBOOK_HOME:join(root,'config'),
+    RULEBOOK_NO_OPTIMIZE_HINTS:'1',RULEBOOK_NO_AUTO_BOOTSTRAP:'1',RULEBOOK_DASHBOARD_WORKER:'1',
+    PATH:process.env['PATH']}};
+}
+function call(options:Fixture,name:string,args:object):Promise<Response|null>{
+  return handleRpc({jsonrpc:'2.0',id:'sample',method:'tools/call',params:{name,arguments:args}},options);
+}
+async function invoke(options:Fixture,name:string,args:object,expectError=false):Promise<string>{
+  const r=await call(options,name,args);
+  assert.ok(r && 'result' in r,JSON.stringify(r));
+  const body=r.result.content?.[0]?.text;
+  assert.ok(body);
+  assert.equal(r.result.isError,expectError,name+' '+body.slice(0,180));
+  return body;
+}
+
+test('invalid MCP inputs are rejected before the command runs',async t=>{
+  const f=setup(t);
+  for(const [name,args] of [
+    ['missing',{}],['rules_status',[]],['rules_read',{}],['rules_status',{other:true}],
+    ['rules_init',{force:0}],['rules_init',{harnesses:'claude'}],['rules_init',{harnesses:[2]}],
+    ['rules_init',{harnesses:['missing']}],['rules_read',{name:42}],['rules_read',{name:undefined}],
+    ['docs_search',{query:'test',limit:1.2}],['rules_sync',{scope:'invalid'}],
+    ['policy_manage',{action:'upsert'}],['policy_manage',{rules:[{kind:'bad'}]}],
+    ['hub_store',{policy_rules:[false]}],
+  ] as const){
+    const reply=await call(f,name,args);
+    assert.ok(reply && 'error' in reply,name+' '+JSON.stringify(reply));
+    assert.equal(reply.id,'sample');
+    assert.equal(reply.error.code,-32602);
+  }
+  assert.equal(await handleRpc({jsonrpc:'2.0',method:'ping'},f),null);
+  for(const request of [false,{id:'request'},{jsonrpc:'2.0',id:[],method:'ping'},{id:1,params:5}]){
+    const reply=await handleRpc(request,f);
+    assert.ok(reply && 'error' in reply);
+    assert.equal(reply.error.code,-32600);
+  }
+  for(const [method,code] of [['missing',-32601],['resources/read',-32002]] as const){
+    const reply=await handleRpc({jsonrpc:'2.0',id:1,method,params:{uri:'missing'}},f);
+    assert.ok(reply && 'error' in reply);
+    assert.equal(reply.error.code,code);
+  }
+});
+
+test('partial stdio frames, invalid JSON, notifications and size limits',async t=>{
+  const f=setup(t);
+  const output=new PassThrough();
+  let text='';
+  output.setEncoding('utf8').on('data',(chunk:string)=>{text+=chunk;});
+  await serveMcp(Readable.from(['\n{bad}\n{"jsonrpc":"2.0","method":"ping"}\n{"json',Buffer.from('rpc":"2.0","method":"ping","id":4}\n')]),output,f);
+  assert.deepEqual(text.trim().split('\n').map(line=>JSON.parse(line)),[
+    {jsonrpc:'2.0',id:null,error:{code:-32700,message:'Invalid JSON'}},{jsonrpc:'2.0',id:4,result:{}},
+  ]);
+  for(const suffix of ['','\n']) await assert.rejects(serveMcp(Readable.from(['x'.repeat(2097153)+suffix]),output,f),/size limit/);
+});
+
+test('global and project commands preserve rule, policy and projection data',async t=>{
+  const f=setup(t);
+  const name='sample';
+  const rules=[{kind:'network',host:'example.org',decision:'deny'}];
+  for(const scope of ['global','project']){
+    const target={scope,repo_path:f.defaultCwd};
+    assert.match(await invoke(f,'rules_init',{...target,harnesses:['codex'],force:true}),/"ok": true/);
+    const payload={...target,name,mode:'always',description:'Sample',body:'Check every edit.',priority:12,harnesses:['codex'],owner:'Ryan'};
+    assert.match(await invoke(f,'rules_upsert',payload),/"ok": true/);
+    assert.match(await invoke(f,'rules_list',target),/sample/);
+    assert.match(await invoke(f,'rules_read',{...target,name}),/Check every edit/);
+    assert.match(await invoke(f,'rules_read',{...target,name:'missing'},true),/not found/);
+    for(const tool of ['rules_sync','rules_audit','rules_status','rules_explain','rules_restore']) await invoke(f,tool,tool==='rules_status'?{}:target);
+    const policy={...target,id:'test',rules,action:'upsert'};
+    assert.match(await invoke(f,'policy_manage',policy),/"ok": true/);
+    assert.match(await invoke(f,'policy_manage',{...target,action:'check',url:'https://example.org'}),/deny/);
+    await invoke(f,'policy_manage',{...target,action:'check',command:'echo ok'});
+    await invoke(f,'policy_manage',{...policy,sync:false});
+  }
+  const snap=buildRulebookDashboardSnapshot(f);
+  const ws=snap.workspaces.find(w=>w.scope==='project');
+  assert.equal(ws?.agentsMdBytes,readFileSync(join(f.defaultCwd,'AGENTS.md')).length);
+  assert.ok(ws.agentsMdBytes>0);
+  assert.equal(snap.policies.length,2);
+  for(const p of snap.policies) assert.equal(p.bytes,statSync(p.sourceUri).size);
+  for(const scope of ['global','project']){
+    assert.match(await invoke(f,'policy_manage',{scope,action:'remove',id:'test'}),/"ok": true/);
+    assert.match(await invoke(f,'rules_remove',{scope,name}),/"ok": true/);
+  }
+});
+
+test('hub choices and conditional arguments distinguish operational errors from RPC errors',async t=>{
+  const f=setup(t);
+  const hub_path=f.hub;
+  await invoke(f,'rules_init',{});
+  await invoke(f,'hub_init',{name:'team',hub_path,commit:false,git_init:false});
+  await invoke(f,'hub_store',{hub_path,name:'example',mode:'always',body:'Check edits.',pack:'base',commit:false});
+  assert.match(await invoke(f,'hub_browse',{hub_path,action:'read',rule_path:'example.md'}),/Check edits/);
+  assert.match(await invoke(f,'hub_browse',{hub_path,action:'search',query:'example'}),/example/);
+  await invoke(f,'hub_store',{hub_path,policy_id:'test',policy_rules:[{kind:'network',host:'example.org',decision:'deny'}],commit:false});
+  await invoke(f,'hub_subscribe',{hub_path,hub_name:'team',pull:false});
+  await invoke(f,'hub_subscribe',{action:'reorder',order:['team'],pull:false});
+  await invoke(f,'hub_subscribe',{action:'unsubscribe',hub_name:'team',pull:false});
+  await invoke(f,'hub_register',{action:'unregister',name:'team'});
+  for(const [name,args] of [
+    ['hub_init',{}],['hub_init',{from_global:true}],['hub_register',{action:'unregister'}],
+    ['hub_browse',{hub_path,action:'search'}],['hub_browse',{hub_path,action:'read'}],
+    ['hub_subscribe',{action:'reorder'}],['hub_subscribe',{action:'unsubscribe'}],
+    ['policy_manage',{action:'check'}],['policy_manage',{action:'import'}],['policy_manage',{action:'remove'}],
+  ] as const) assert.match(await invoke(f,name,args,true),/require/i);
+});
+
+test('dashboard validates standalone actions and tabs before mutation',async t=>{
+  const f=setup(t);
+  for(const tab of ['rules','workspaces','network','hubs'])assert.equal(dashboardTab(tab),tab);
+  assert.equal(dashboardTab('other'),'network');
+  const server=await startDashboardServer({...f,openBrowser:false});
+  t.after(()=>server.close());
+  for(const body of ['', 'null','[]','{','{}','{"action":"unknown"}']){
+    const r=await fetch(server.url+'/api/action',{method:'POST',body});
+    assert.equal(r.status,400);
+    assert.match(await r.text(),/optimize_safe/);
+  }
+  assert.equal((await fetch(server.url+'/missing')).status,404);
+  assert.match(await (await fetch(server.url+'/api/dashboard?tab=rules')).text(),/"tab":"rules"/);
+  for(const action of ['sync','optimize_safe']){
+    const r=await fetch(server.url+'/api/action',{method:'POST',body:JSON.stringify({action})});
+    assert.equal(r.status,200);
+    assert.match(await r.text(),action==='sync'?/No initialized scope/:/snapshot/);
+  }
+});

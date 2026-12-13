@@ -6,8 +6,8 @@ status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T21:55:00Z"
-stale_after: "2027-06-11T21:55:00Z"
+  at: "2026-12-13T22:20:00Z"
+stale_after: "2027-06-11T22:20:00Z"
 ---
 
 # CLI & MCP Reference
@@ -15,6 +15,14 @@ stale_after: "2027-06-11T21:55:00Z"
 Rulebook exposes both a **CLI** (`node scripts/rulebook.mjs <command>`) and a zero-dependency **stdio JSON-RPC 2.0 MCP server** (`node scripts/rulebook.mjs mcp [--no-hot-reload]`, supporting MCP protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`, with a 2 MiB max frame size and built-in zero-drop hot-reload supervision via `lib/hot-reload.mjs`).
 
 Most `rules_*` and `hub_subscribe` / `hub_sync` tools accept `scope: "project" | "global"` (default `"project"`) and optional `repo_path` (CLI equivalents: `--global` or `--repo <dir>`).
+
+## Input validation
+
+Each MCP command uses its advertised input schema for handler types and validation. Missing required arguments, wrong value types and unsupported enum values return JSON-RPC error `-32602`. The MCP server validates policy entries before calling the handler. Use `tools/list` to check which inputs each tool accepts.
+
+CLI switches can precede positional arguments. Set a switch explicitly with `=true`, `=false`, `=1` or `=0`. Options that require a value reject missing values. Use `--` to end option parsing. Optimization accepts repeated repository selectors. Other commands take a single `--repo`.
+
+The dashboard reports UTF-8 bytes for planned project `AGENTS.md` content and actual file sizes for local policy documents. Standalone `POST /api/action` accepts `sync` or `optimize_safe` in the JSON `action` field. Invalid actions return HTTP 400 before any mutation.
 
 ## Provider Reference Tools (4)
 

@@ -84,72 +84,41 @@ import {
 
 const LIB_DIR = fileURLToPath(new URL('../lib', import.meta.url));
 
-function parseFlags(argv, { extraMulti = [] } = {}) {
-  const positionals = [];
-  const flags = {};
-  const multi = new Set([
-    'path',
-    'harness',
-    'pack',
-    'include',
-    'exclude',
-    'extends',
-    'pack-extends',
-    'required-pack',
-    'file',
-    ...extraMulti,
-  ]);
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i];
-    if (token === '--') {
-      positionals.push(...argv.slice(i + 1));
-      break;
-    }
-    if (!token.startsWith('--')) {
-      positionals.push(token);
-      continue;
-    }
-    const eq = token.indexOf('=');
-    let key;
-    let val;
-    if (eq !== -1) {
-      key = token.slice(2, eq);
-      val = token.slice(eq + 1);
-    } else {
-      key = token.slice(2);
-      const next = argv[i + 1];
-      if (next === undefined || next.startsWith('--')) {
-        val = true;
-      } else {
-        val = next;
-        i += 1;
-      }
-    }
-    if (multi.has(key)) {
-      if (!Array.isArray(flags[key])) flags[key] = [];
-      flags[key].push(val);
-    } else {
-      flags[key] = val;
-    }
-  }
-  return { positionals, flags };
+import {defined,parseFlags,standard,optimization,splitCsv} from '../lib/cli-options.mjs';
+import {configShape,configText} from '../lib/config-decode.mjs';
+import {dashboardTab} from '../lib/dashboard.mjs';
+import {validatePolicyDocument} from '../lib/policy.mjs';
+import {readDocument} from '../lib/hub-decode.mjs';
+
+/** @param {unknown} value @returns {value is 'project'|'global'} */
+const validScope=value=>value==='global'||value==='project';
+/** @type {import('../lib/config-contracts.mjs').Decoder<import('../lib/adopt-contracts.mjs').FileEvent>} */
+const validEvent=configShape({subject:configText,data:configShape({scope:validScope,file:configText,workspace:configText})});
+
+/** @param {unknown} value @returns {value is import('../lib/policy-contracts.mjs').Policy} */
+function validPolicy(value){return validatePolicyDocument(value).ok;}
+
+/** @param {string} file @param {string} [id] @returns {import('../lib/policy-contracts.mjs').Policy} */
+function loadPolicy(file,id) {
+  const doc=readDocument(fs.readFileSync(file,'utf8'));
+  const candidate={...doc,id:id || doc.id};
+  if(!validPolicy(candidate)) throw new Error(validatePolicyDocument(candidate,file).errors.join('; '));
+  return candidate;
 }
 
-function splitCsv(val) {
-  if (!val) return undefined;
-  if (Array.isArray(val)) return val.flatMap((v) => String(v).split(',')).map((s) => s.trim()).filter(Boolean);
-  return String(val).split(',').map((s) => s.trim()).filter(Boolean);
-}
-
+/** @param {import('../lib/cli-contracts.mjs').CommonFlags} flags @returns {import('../lib/governance-contracts.mjs').Lifecycle} */
 function lifecycleOptions(flags) {
-  return {
-    owner: flags.owner, status: flags.status, rationale: flags.rationale,
+  const status=flags.status;
+  if(status!==undefined && status!=='active' && status!=='deprecated') throw new Error('invalid status (expected active or deprecated)');
+  return defined(/** @type {const} */ ({
+    owner: flags.owner, status, rationale: flags.rationale,
     review_after: flags['review-after'], expires_at: flags['expires-at'],
     requires: splitCsv(flags.requires), conflicts_with: splitCsv(flags['conflicts-with']),
     supersedes: splitCsv(flags.supersedes),
-  };
+  }));
 }
 
+/** @template T @param {T} value @param {boolean} [ok] @returns {void} */
 function printJson(value, ok = true) {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
   if (!ok) process.exitCode = 1;
@@ -205,9 +174,10 @@ function usage() {
   );
 }
 
+/** @param {string[]} rest @returns {Promise<void>} */
 async function handleHubCli(rest) {
   const [sub, ...subRest] = rest;
-  const { positionals, flags } = parseFlags(subRest);
+  const { positionals, flags } = parseFlags(subRest,standard);
   const isGlobal = Boolean(flags.global);
   const repoRoot = flags.repo ? resolveRepoRoot(flags.repo) : resolveRepoRoot(process.cwd());
 
@@ -227,45 +197,45 @@ async function handleHubCli(rest) {
       if (!dir && !flags.remote) {
         throw new Error('Usage: rulebook hub export-personal [<dir> | --remote <uri>] [--name <name>] [--transport <id>]');
       }
-      const res = exportGlobalToHub(dir, {
+      const res = exportGlobalToHub(dir, defined({
         name: flags.name,
         description: flags.description,
         remote: flags.remote,
         transport: flags.transport || null,
         defaultBranch: flags['default-branch'] || 'main',
-        pack: Array.isArray(flags.pack) ? flags.pack[0] : flags.pack || 'personal',
+        pack: flags.pack?.[0] ?? 'personal',
         includePolicies: !flags['no-policies'],
         policyIds: splitCsv(flags['policy-ids']) ?? null,
         linkGlobal: !flags['no-link-global'],
         commit: !flags['no-commit'],
         dryRun: Boolean(flags['dry-run']),
-      });
+      }));
       printJson(res, res.ok);
       return;
     }
     if (!dir) throw new Error('Usage: rulebook hub init <dir> [--name <name>] [--from-global] [--extends <hub>...] [--no-commit]');
-    const res = initHub(dir, {
+    const res = initHub(dir, defined({
       name: flags.name,
       description: flags.description,
       remote: flags.remote,
       defaultBranch: flags['default-branch'] || 'main',
-      extendsHubs: Array.isArray(flags.extends) ? flags.extends : (flags.extends ? [flags.extends] : []),
+      extendsHubs: flags.extends ?? [],
       requiredPacks: splitCsv(flags['required-packs'] ?? flags['required-pack']) ?? [],
       gitInit: !flags['no-git-init'],
       commit: !flags['no-commit'],
       register: !flags['no-register'],
       setDefault: Boolean(flags['set-default']),
-    });
+    }));
     printJson(res, res.ok);
     return;
   }
 
   if (sub === 'extend') {
-    const resolved = resolveHub({
+    const resolved = resolveHub(defined({
       repoRoot,
       hubName: flags.hub,
       hubPath: flags['hub-path'] || positionals[0],
-    });
+    }));
     if (!resolved.ok) {
       printJson(resolved, false);
       return;
@@ -275,7 +245,7 @@ async function handleHubCli(rest) {
       : (!flags.parent && (flags['required-packs'] || flags['required-pack']))
         ? 'set-required-packs'
         : 'add';
-    const res = configureHubInheritance(resolved.dir, {
+    const res = configureHubInheritance(resolved.dir, defined(/** @type {const} */ ({
       action,
       parentName: flags.parent || null,
       remote: flags.remote || null,
@@ -289,20 +259,20 @@ async function handleHubCli(rest) {
         : undefined,
       commit: !flags['no-commit'],
       commitMessage: flags['commit-message'] || null,
-    });
+    })));
     printJson(res, res.ok);
     return;
   }
 
   if (sub === 'register') {
-    const res = registerHub({
+    const res = registerHub(defined({
       name: flags.name,
       hubPath: flags['hub-path'] || positionals[0],
       remote: flags.remote,
       transport: flags.transport || null,
       defaultBranch: flags['default-branch'] || 'main',
       setDefault: Boolean(flags['set-default']),
-    });
+    }));
     printJson(res, res.ok);
     return;
   }
@@ -321,7 +291,7 @@ async function handleHubCli(rest) {
   }
 
   if (sub === 'browse' || sub === 'read' || sub === 'search') {
-    const resolved = resolveHub({
+    const resolved = resolveHub(defined({
       repoRoot,
       hubName: flags.hub,
       hubPath: flags['hub-path'],
@@ -329,7 +299,7 @@ async function handleHubCli(rest) {
       transport: flags.transport || null,
       ref: flags.ref || null,
       fetch: Boolean(flags.fetch),
-    });
+    }));
     if (!resolved.ok) {
       printJson(resolved, false);
       return;
@@ -354,20 +324,20 @@ async function handleHubCli(rest) {
   }
 
   if (sub === 'store') {
-    const resolved = resolveHub({
+    const resolved = resolveHub(defined({
       repoRoot,
       hubName: flags.hub,
       hubPath: flags['hub-path'],
       hubRemote: flags.remote,
       transport: flags.transport || null,
-    });
+    }));
     if (!resolved.ok) {
       printJson(resolved, false);
       return;
     }
     let body = typeof flags.body === 'string' ? flags.body : undefined;
     if (flags['body-stdin']) body = fs.readFileSync(0, 'utf8');
-    const res = storeHubRule(resolved.dir, {
+    const res = storeHubRule(resolved.dir, defined({
       name: positionals[0] || flags.name,
       mode: flags.mode,
       description: flags.description,
@@ -379,7 +349,7 @@ async function handleHubCli(rest) {
       lifecycle: lifecycleOptions(flags),
       locked: flags.locked !== undefined ? Boolean(flags.locked) : undefined,
       body,
-      pack: Array.isArray(flags.pack) ? flags.pack[0] : flags.pack ?? null,
+      pack: flags.pack?.[0] ?? null,
       packDescription: flags['pack-description'] || '',
       packExtends: flags['pack-extends'] !== undefined ? splitCsv(flags['pack-extends']) : null,
       fromRepoRoot: flags['from-repo-rule'] ? repoRoot : null,
@@ -388,7 +358,7 @@ async function handleHubCli(rest) {
       commit: !flags['no-commit'],
       commitMessage: flags['commit-message'] || null,
       dryRun: Boolean(flags['dry-run']),
-    });
+    }));
     printJson(res, res.ok);
     return;
   }
@@ -397,7 +367,7 @@ async function handleHubCli(rest) {
     const packs = splitCsv(flags.packs ?? flags.pack) ?? [];
     const include = splitCsv(flags.include) ?? [];
     const exclude = splitCsv(flags.exclude) ?? [];
-    const res = subscribeToHub({
+    const res = subscribeToHub(defined(/** @type {const} */ ({
       repoRoot: isGlobal ? null : repoRoot,
       scope: isGlobal ? 'global' : 'project',
       hubName: flags.hub,
@@ -415,7 +385,7 @@ async function handleHubCli(rest) {
       pull: !flags['no-pull'],
       force: Boolean(flags.force),
       fetch: Boolean(flags.fetch),
-    });
+    })));
     printJson(res, res.ok);
     return;
   }
@@ -449,26 +419,26 @@ async function handleHubCli(rest) {
   }
 
   if (sub === 'store-policy') {
-    const resolved = resolveHub({
+    const resolved = resolveHub(defined({
       repoRoot,
       hubName: flags.hub,
       hubPath: flags['hub-path'],
       hubRemote: flags.remote,
       transport: flags.transport || null,
-    });
+    }));
     if (!resolved.ok) {
       printJson(resolved, false);
       return;
     }
-    const file = positionals[0] || (Array.isArray(flags.file) ? flags.file[0] : flags.file);
-    const parsedFile = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
-    const res = storeHubPolicy(resolved.dir, {
-      id: flags.id || parsedFile.id || null,
-      description: flags.description || parsedFile.description || '',
-      locked: flags.locked !== undefined ? Boolean(flags.locked) : parsedFile.locked,
-      harnesses: splitCsv(flags.harness) || parsedFile.harnesses || null,
-      rules: parsedFile.rules || [],
-      pack: Array.isArray(flags.pack) ? flags.pack[0] : flags.pack ?? null,
+    const file = positionals[0] || (flags.file?.[0]);
+    const parsedFile = file ? loadPolicy(file,flags.id) : undefined;
+    const res = storeHubPolicy(resolved.dir, defined(/** @type {const} */ ({
+      id: flags.id || parsedFile?.id,
+      description: flags.description || parsedFile?.description || '',
+      locked: flags.locked !== undefined ? Boolean(flags.locked) : parsedFile?.locked,
+      harnesses: splitCsv(flags.harness) || parsedFile?.harnesses || null,
+      rules: parsedFile?.rules,
+      pack: flags.pack?.[0] ?? null,
       packDescription: flags['pack-description'] || '',
       packExtends: flags['pack-extends'] !== undefined ? splitCsv(flags['pack-extends']) : null,
       fromScope: isGlobal ? 'global' : 'project',
@@ -478,17 +448,17 @@ async function handleHubCli(rest) {
       commit: !flags['no-commit'],
       commitMessage: flags['commit-message'] || null,
       dryRun: Boolean(flags['dry-run']),
-    });
+    })));
     printJson(res, res.ok);
     return;
   }
 
   if (sub === 'push') {
-    const resolved = resolveHub({
+    const resolved = resolveHub(defined({
       repoRoot,
       hubName: flags.hub || positionals[0],
       hubPath: flags['hub-path'],
-    });
+    }));
     if (!resolved.ok) {
       printJson(resolved, false);
       return;
@@ -516,6 +486,7 @@ async function handleHubCli(rest) {
   throw new Error(`Unknown hub subcommand "${sub}"`);
 }
 
+/** @returns {Promise<void>} */
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
@@ -525,8 +496,8 @@ async function main() {
 
   if (cmd === 'mcp') {
     const noHotReload =
-      process.env.RULEBOOK_MCP_WORKER === '1' ||
-      process.env.RULEBOOK_NO_HOT_RELOAD === '1' ||
+      process.env['RULEBOOK_MCP_WORKER'] === '1' ||
+      process.env['RULEBOOK_NO_HOT_RELOAD'] === '1' ||
       rest.includes('--no-hot-reload');
     if (noHotReload) {
       await serveMcp();
@@ -542,9 +513,7 @@ async function main() {
   }
 
   if (cmd === 'optimize') {
-    const { positionals: optPos, flags: optFlags } = parseFlags(rest, {
-      extraMulti: ['repo', 'directory', 'dir', 'hub', 'action', 'domain'],
-    });
+    const { positionals: optPos, flags: optFlags } = parseFlags(rest,optimization);
     const sub = optPos[0] || 'all';
     if (sub === 'help' || sub === '--help' || optFlags.help) {
       usage();
@@ -558,7 +527,7 @@ async function main() {
     const hubNames = splitCsv(optFlags.hub) ?? [];
     const scope = optFlags.global
       ? 'global'
-      : optFlags.scope && ['auto', 'both', 'project', 'global'].includes(optFlags.scope)
+      : optFlags.scope==='both'||optFlags.scope==='project'||optFlags.scope==='global'
         ? optFlags.scope
         : 'auto';
     const keepBackups = optFlags['keep-backups']
@@ -590,7 +559,11 @@ async function main() {
       const res = applyOptimizations({
         actionIds: splitCsv(optFlags.action) ?? [],
         safeOnly: Boolean(optFlags['safe-only'] || (optFlags.apply && (!optFlags.action || optFlags.action.length === 0))),
-        domains: domainArg,
+        domains: domainArg.map(domain=>{
+          const known=ALL_OPTIMIZATION_DOMAINS.find(item=>item===domain);
+          if(!known) throw new Error("Unknown optimization domain "+domain);
+          return known;
+        }),
         cwd: process.cwd(),
         scope,
         repos,
@@ -604,6 +577,7 @@ async function main() {
       return;
     }
 
+    /** @type {Record<string,readonly import('../lib/optimizers/types.mjs').OptimizationDomain[]>} */
     const domainMap = {
       all: ALL_OPTIMIZATION_DOMAINS,
       wizard: ALL_OPTIMIZATION_DOMAINS,
@@ -613,7 +587,7 @@ async function main() {
       hubs: ['hubs'],
       policies: ['policies'],
     };
-    const domains = domainMap[sub];
+    const domains = Object.hasOwn(domainMap,sub)?domainMap[sub]:undefined;
     if (!domains) {
       throw new Error(
         `Unknown optimize target "${sub}" (expected rules | storage | hubs | policies | apply, or omit for full wizard report)`,
@@ -637,7 +611,7 @@ async function main() {
     return;
   }
 
-  const { positionals, flags } = parseFlags(rest);
+  const { positionals, flags } = parseFlags(rest,standard);
   const isGlobal = Boolean(flags.global);
   const repoRoot = flags.repo ? resolveRepoRoot(flags.repo) : resolveRepoRoot(process.cwd());
 
@@ -651,7 +625,7 @@ async function main() {
   }
   if (cmd === 'impact') {
     if (typeof flags.hub !== 'string') throw new Error('Specify --hub <name>');
-    const result = await inspectImpact(repoRoot, { hub: flags.hub, rule: flags.rule });
+    const result = await inspectImpact(repoRoot, defined({ hub: flags.hub, rule: flags.rule }));
     printJson(result, result.ok);
     return;
   }
@@ -687,7 +661,7 @@ async function main() {
 
   if (cmd === 'init') {
     const res = isGlobal
-      ? initGlobal({
+      ? initGlobal(defined({
           harnesses: splitCsv(flags.harnesses),
           rootFileMode: flags['agents-md-mode'],
           claudeOnDemand: flags['claude-on-demand'],
@@ -695,8 +669,8 @@ async function main() {
           codexIndex: flags['no-codex-index'] ? false : undefined,
           force: Boolean(flags.force),
           dryRun: Boolean(flags['dry-run']),
-        })
-      : initRepo(repoRoot, {
+        }))
+      : initRepo(repoRoot, defined({
           harnesses: splitCsv(flags.harnesses),
           agentsMdMode: flags['agents-md-mode'],
           claudeOnDemand: flags['claude-on-demand'],
@@ -706,7 +680,7 @@ async function main() {
           force: Boolean(flags.force),
           dryRun: Boolean(flags['dry-run']),
           libDir: LIB_DIR,
-        });
+        }));
     printJson(res, res.ok);
     return;
   }
@@ -791,9 +765,11 @@ async function main() {
       if (!rule) throw new Error(`Global rule "${relPath}" not found`);
       const plan = planGlobalProjections();
       const projPaths = plan.ruleProjections.get(relPath) ?? [];
+      /** @type {Record<string,string>} */
       const previews = {};
       for (const p of projPaths) {
-        if (plan.projections.has(p)) previews[p] = plan.projections.get(p).content;
+        const projection=plan.projections.get(p);
+        if(projection) previews[p]=projection.content;
       }
       printJson({ ok: true, scope: 'global', rule: { ...rule, projections: projPaths }, previews }, true);
       return;
@@ -802,9 +778,11 @@ async function main() {
     if (!rule) throw new Error(`Canonical rule ".rules/${relPath}" not found`);
     const plan = planProjections(repoRoot);
     const projPaths = plan.ruleProjections.get(relPath) ?? [];
+    /** @type {Record<string,string>} */
     const previews = {};
     for (const p of projPaths) {
-      if (plan.projections.has(p)) previews[p] = plan.projections.get(p).content;
+      const projection=plan.projections.get(p);
+      if(projection) previews[p]=projection.content;
     }
     printJson({ ok: true, scope: 'project', rule: { ...rule, projections: projPaths }, previews }, true);
     return;
@@ -817,7 +795,7 @@ async function main() {
     }
     let body = typeof flags.body === 'string' ? flags.body : '';
     if (flags['body-stdin']) body = fs.readFileSync(0, 'utf8');
-    const payload = {
+    const payload = defined({
       name,
       mode: flags.mode,
       description: flags.description,
@@ -831,7 +809,7 @@ async function main() {
       body,
       sync: !flags['no-sync'],
       force: Boolean(flags.force),
-    };
+    });
     const res = isGlobal ? upsertGlobalRule(payload) : upsertRule(repoRoot, payload);
     printJson(res, res.ok);
     return;
@@ -881,7 +859,10 @@ async function main() {
     if (isSpiEvent && !process.stdin.isTTY) {
       try {
         const rawIn = fs.readFileSync(0, 'utf8').trim();
-        if (rawIn) spiEvent = JSON.parse(rawIn);
+        if (rawIn) {
+          const event=readDocument(rawIn);
+          if(validEvent(event)) spiEvent=event;
+        }
       } catch {
         // ignore non-json stdin
       }
@@ -942,49 +923,49 @@ async function main() {
       const id = positionals[1] || flags.id;
       if (!id) throw new Error('Usage: rulebook policy remove <id> [--global | --repo <dir>]');
       const res = removePolicy(id, { scope, repoRoot: targetRepo });
-      if (res.ok && !flags['no-sync']) res.sync = isGlobal ? syncGlobal() : applySync(targetRepo);
-      printJson(res, res.ok);
+      const result=res.ok && !flags['no-sync'] ? {...res,sync:targetRepo===null ? syncGlobal() : applySync(targetRepo)} : res;
+      printJson(result, res.ok);
       return;
     }
     if (sub === 'import') {
-      const file = positionals[1] || (Array.isArray(flags.file) ? flags.file[0] : flags.file);
+      const file = positionals[1] || (flags.file?.[0]);
       if (!file) throw new Error('Usage: rulebook policy import <file.rules> [--id <id>] [--global | --repo <dir>]');
       const raw = fs.readFileSync(file, 'utf8');
-      const id = flags.id || file.split('/').pop().replace(/\.rules$/i, '');
+      const id = flags.id || (file.split('/').pop() ?? '').replace(/\.rules$/i, '');
       const parsed = parseStarlarkPolicy(raw, file);
       if (!parsed.ok || parsed.rules.length === 0) {
         printJson({ ok: false, errors: parsed.errors.length > 0 ? parsed.errors : ['No valid Starlark rules found'] }, false);
         return;
       }
       const res = upsertPolicy({ scope, repoRoot: targetRepo, id, description: flags.description || `Imported from ${file}`, rules: parsed.rules });
-      if (res.ok && !flags['no-sync']) res.sync = isGlobal ? syncGlobal() : applySync(targetRepo);
-      printJson(res, res.ok);
+      const result=res.ok && !flags['no-sync'] ? {...res,sync:targetRepo===null ? syncGlobal() : applySync(targetRepo)} : res;
+      printJson(result, res.ok);
       return;
     }
     if (sub === 'upsert') {
-      const file = positionals[1] || (Array.isArray(flags.file) ? flags.file[0] : flags.file);
+      const file = positionals[1] || (flags.file?.[0]);
       if (!file) throw new Error('Usage: rulebook policy upsert <policy.json> [--global | --repo <dir>]');
-      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const res = upsertPolicy({ scope, repoRoot: targetRepo, ...parsed });
-      if (res.ok && !flags['no-sync']) res.sync = isGlobal ? syncGlobal() : applySync(targetRepo);
-      printJson(res, res.ok);
+      const parsed = loadPolicy(file);
+      const res = upsertPolicy({ ...parsed, scope, repoRoot: targetRepo });
+      const result=res.ok && !flags['no-sync'] ? {...res,sync:targetRepo===null ? syncGlobal() : applySync(targetRepo)} : res;
+      printJson(result, res.ok);
       return;
     }
     throw new Error('Usage: rulebook policy <list|upsert|remove|import|check>');
   }
 
   if (cmd === 'migrate') {
-    const res = migrateRepo(repoRoot, {
+    const res = migrateRepo(repoRoot, defined({
       dryRun: !flags.apply,
       harnesses: splitCsv(flags.harnesses),
       removeLegacy: Boolean(flags['remove-legacy']),
-    });
+    }));
     printJson(res, res.ok);
     return;
   }
 
   if (cmd === 'dashboard' || cmd === 'studio') {
-    const initialTab = flags.tab || 'network';
+    const initialTab = dashboardTab(flags.tab || 'network');
     const focusHub = flags.hub || null;
     if (flags.json) {
       const snap = buildRulebookDashboardSnapshot({
@@ -997,8 +978,8 @@ async function main() {
     }
     const port = flags.port !== undefined ? Number.parseInt(String(flags.port), 10) : 0;
     const noHotReload =
-      process.env.RULEBOOK_DASHBOARD_WORKER === '1' ||
-      process.env.RULEBOOK_NO_HOT_RELOAD === '1' ||
+      process.env['RULEBOOK_DASHBOARD_WORKER'] === '1' ||
+      process.env['RULEBOOK_NO_HOT_RELOAD'] === '1' ||
       Boolean(flags['no-hot-reload']);
     if (!noHotReload) {
       await runHotReloadDashboardSupervisor({
@@ -1031,11 +1012,11 @@ async function main() {
   if (cmd === 'docs') {
     const sub = positionals[0];
     if (sub === 'list') {
-      printJson({ ok: true, docs: listDocs({ provider: flags.provider }) }, true);
+      printJson({ ok: true, docs: listDocs(defined({ provider: flags.provider })) }, true);
       return;
     }
     if (sub === 'read') {
-      const doc = readDoc({ uri: flags.uri, provider: flags.provider, topic: flags.topic });
+      const doc = readDoc(defined({ uri: flags.uri, provider: flags.provider, topic: flags.topic }));
       if (!doc) throw new Error('Reference document not found');
       printJson({ ok: true, doc }, true);
       return;
@@ -1044,7 +1025,7 @@ async function main() {
       const query = positionals.slice(1).join(' ');
       if (!query) throw new Error('Usage: rulebook docs search <query> [--provider <p>]');
       const limit = flags.limit ? Number.parseInt(String(flags.limit), 10) : 6;
-      printJson({ ok: true, query, results: searchDocs(query, { provider: flags.provider, limit }) }, true);
+      printJson({ ok: true, query, results: searchDocs(query, defined({ provider: flags.provider, limit })) }, true);
       return;
     }
     if (sub === 'matrix') {
