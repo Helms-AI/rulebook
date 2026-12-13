@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "plugin": "rulebook",
+  "version": "0.9.0",
+  "forgeVersion": "0.14.0",
+  "templateRevision": "45325e8be3fbcd51c8c1b34ba034183ff0b0934c",
+  "capabilities": {
+    "harnesses": [
+      "claude",
+      "codex",
+      "antigravity",
+      "cursor"
+    ],
+    "site": true,
+    "docs": true,
+    "ci": true,
+    "deploy": true,
+    "vendor": true,
+    "rulebook": true,
+    "hooks": true,
+    "spi": true
+  }
+}

@@ -135,7 +135,11 @@ This repository ships a tracked `.githooks/pre-commit` hook backed by `site/scri
 cd site && npm run hooks:install
 ```
 
-Before every commit, the hook checks staged files across four gates:
+On Node 24, the hook runs `scripts/check-lifecycle.mts` first. When you stage a manifest, package file, lockfile, site metadata or Forge record, the helper checks version consistency and validates the four JSON records in `.forge/` against the Git index. If it fails, correct the staged files and retry.
+
+The read-only **Plugin Forge check** workflow runs on pull requests, on manual dispatch and every Monday at 08:17 UTC. It uses Plugin Forge 0.14.0 to compare the checkout with the adoption baseline. Review reported differences before updating the baseline. No Forge installation is needed for the hook.
+
+The existing documentation hook then runs four checks:
 
 1. **Rulebook projection drift** (`.rules/sync.mjs --check`) when `.rules/` or generated rule files are staged.
 2. **OKF 0.2 conformance & loose-doc hygiene** (`site/scripts/validate-deploy-config.mjs`) when `docs/`, `*.md`, `deploy.config.json`, `plugin.site.json`, or `vendor.json` are staged.

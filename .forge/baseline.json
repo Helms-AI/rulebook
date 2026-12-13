@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": ".claude-plugin/plugin.json",
+      "owner": "shared",
+      "sha256": "32cafe449320f624bf91ed338f48b260b26ae975d83958106f2b47d3ec7e24ba"
+    },
+    {
+      "path": ".codex-plugin/plugin.json",
+      "owner": "shared",
+      "sha256": "76a2e74b0156fe71f83086d043473e75194bc01463967bc6ad0eb58f984d7118"
+    },
+    {
+      "path": ".antigravity-plugin/plugin.json",
+      "owner": "shared",
+      "sha256": "ff82ba2aa5c5485f75b76986d91595d3f26d0cdd19d9c073afd590f68919d1ee"
+    },
+    {
+      "path": ".cursor-plugin/plugin.json",
+      "owner": "shared",
+      "sha256": "63847f56e9da5723640dd798b40f935a0b50b9b5a8898e080c34bc6b30a32907"
+    },
+    {
+      "path": "capabilities.json",
+      "owner": "shared",
+      "sha256": "98ddb565f5f4222e6642cafab246d1810187154ee0b2e61be7349523d8de30b2"
+    },
+    {
+      "path": "package.json",
+      "owner": "shared",
+      "sha256": "0d13c3d12c2c58249726a47003ddf3865d9e6c43dcb8bdc5774752d4552e4fde"
+    },
+    {
+      "path": "site/package.json",
+      "owner": "shared",
+      "sha256": "c58a5aa13796d3a826e7cbfc4af9db007ac42aad9df07764cf799831d1e1b780"
+    },
+    {
+      "path": "package-lock.json",
+      "owner": "shared",
+      "sha256": "0f9db1866c162420c55430da3adbb856b0bff8255d9b92c413a2405b4b81e682"
+    },
+    {
+      "path": "site/package-lock.json",
+      "owner": "shared",
+      "sha256": "131eb6f3b867eb555e0e113b510b3313728045f44861a4da51dd933adca4b47f"
+    },
+    {
+      "path": "vendor.json",
+      "owner": "shared",
+      "sha256": "045a98be7658ebbfa8c2d85dac5915f76ed27cf75a1214a494ecc49086c0fd0a"
+    },
+    {
+      "path": "scripts/check-lifecycle.mts",
+      "owner": "shared",
+      "sha256": "90b67132692798b1a18e885f36c78a27dfbd3dbfb07818d83312705477e7f098"
+    },
+    {
+      "path": ".githooks/pre-commit",
+      "owner": "shared",
+      "sha256": "3db12a536ee837c80b23363e9d19a08df85ab9016ea1b541a7f427747bebb6f5"
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "owner": "shared",
+      "sha256": "b648219bf78c162976f0df28fdae93b395fce60b30f02c48ab16b118a701f351"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "owner": "shared",
+      "sha256": "e951a19335eda36e6e2eb4f3a431023a27920672ddd81a3d63e85320d6daa873"
+    },
+    {
+      "path": ".github/workflows/deploy-site.yml",
+      "owner": "shared",
+      "sha256": "bf0f4cc261d80b01bb1d0b1912148f1004f8e1d85e3d08c0ab8f9fa1743928de"
+    },
+    {
+      "path": ".github/workflows/vendor.yml",
+      "owner": "shared",
+      "sha256": "596e47a11e46594da97d84a6591afef095881021efee227a213a71ed954a35fe"
+    },
+    {
+      "path": ".github/workflows/forge-check.yml",
+      "owner": "shared",
+      "sha256": "71555d4afd1fd18d6968d75b81999d6ceb7d5761928d2aef98c578e5bef0714b"
+    },
+    {
+      "path": ".github/workflows/sync-ryanhelms-deps.yml",
+      "owner": "shared",
+      "sha256": "9e98c9926146585a2cffcc323907d85cf4d2a1cfac1765168f5e1e3830a20fcf"
+    },
+    {
+      "path": "site/deploy.config.json",
+      "owner": "shared",
+      "sha256": "8ceb0f38fbc8fa7366282fd03381e4857eb5344d05491c5790ad17361c251415"
+    },
+    {
+      "path": "site/plugin.site.json",
+      "owner": "shared",
+      "sha256": "b9c9e2c2d498103aebf50b8e6d079f8724b5e1d15d4dc0312b78c5fb113ad091"
+    },
+    {
+      "path": "docs/index.md",
+      "owner": "plugin",
+      "sha256": "b890f4b007a21dff2c1749d38a96d926ad1f10a02c2aef46baddfc392bbea8f1"
+    },
+    {
+      "path": ".rules/config.json",
+      "owner": "rulebook",
+      "sha256": "ceecef55316ed5e625b13c2e73ea3355a6c629e7332f8c16344ec0278a062b88"
+    },
+    {
+      "path": ".rules/sync.mjs",
+      "owner": "rulebook",
+      "sha256": "7b32dfe538cf44e323087e72ccd77a97e696ffbbc4c546cbddccb2e93f0f8b0c"
+    },
+    {
+      "path": "site/scripts/check-docs-precommit.mjs",
+      "owner": "template",
+      "sha256": "5637ab051bf84ee57aa8e4fb583cccffa6fd10310cafd8fa16530ed93600340d"
+    },
+    {
+      "path": "site/scripts/validate-deploy-config.mjs",
+      "owner": "template",
+      "sha256": "099605df842815c7a8cc9699928f4becbaaf0ced7de4ace5c663ddc8de7c53e7"
+    },
+    {
+      "path": "site/scripts/configure-deploy.mjs",
+      "owner": "template",
+      "sha256": "5e89895072d2afc11d016d10fb8cd54f7bf27ad6316a3b1b68fb17c9e6cfa536"
+    },
+    {
+      "path": "site/scripts/sync-ryanhelms-deps.mjs",
+      "owner": "template",
+      "sha256": "dc1a3ae44fb55feae2b92e0a34dc089927205e0968cefe49621c1c0ac621df63"
+    }
+  ]
+}
