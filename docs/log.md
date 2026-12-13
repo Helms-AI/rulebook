@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- [Version 0.10.0](index.md) — Extend Rulebook through typed harness adapters and optimizer strategies. Recover interrupted writes, preserve scoped overrides, and stream paginated hub snapshots. CI now requires over 95% on each runtime coverage metric.
+
 - Documented the [strict coverage gate and shared harness home resolution](workflows/local-development.md#typed-regression-tests) and [metadata checks for redundant hub overrides](workflows/optimization-and-hygiene.md#domain-analyzers--safe-auto-fixes).
 
 - Documented [typed optimizer commands and stale selections](workflows/optimization-and-hygiene.md#how-optimization-decisions-work), [guard ordering](reference/cli-and-mcp.md#input-validation) and the pagination coverage gate.

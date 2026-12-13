@@ -5,9 +5,9 @@ description: How Rulebook compiles deterministic projections, preserves hand-aut
 status: stable
 tags: [architecture, projections, budgets, audit, ci, pre-commit]
 generated:
-  by: rulebook/0.9.0
-  at: "2026-12-13T23:35:00Z"
-stale_after: "2027-06-11T23:35:00Z"
+  by: rulebook/0.10.0
+  at: "2026-12-13T23:15:26Z"
+stale_after: "2027-06-11T23:15:26Z"
 ---
 
 # Projections, Budgets & CI

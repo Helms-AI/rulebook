@@ -1,7 +1,7 @@
 {
   "name": "rulebook",
   "displayName": "Rulebook",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Canonical cross-harness rules, executable security policies, cloneless multi-provider hubs, optimization wizard, and interactive Network Dashboard.",
   "author": {
     "name": "ryanhelms"

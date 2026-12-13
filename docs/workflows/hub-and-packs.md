@@ -5,9 +5,9 @@ description: Compose 1-to-many ordered hubs, cloneless streaming transports (Git
 status: stable
 tags: [hub, streaming, github, gist, gitlab, ssh, gdrive, s3, r2, multi-hub, personal, team, policies, inheritance, packs, policy-locks]
 generated:
-  by: rulebook/0.9.0
-  at: "2026-12-13T22:52:00Z"
-stale_after: "2027-06-11T22:52:00Z"
+  by: rulebook/0.10.0
+  at: "2026-12-13T23:15:26Z"
+stale_after: "2027-06-11T23:15:26Z"
 ---
 
 # Centralized Hubs & Packs

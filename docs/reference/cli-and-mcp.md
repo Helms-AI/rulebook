@@ -5,9 +5,9 @@ description: Complete catalog of Rulebook's 37 zero-dependency stdio MCP tools, 
 status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
-  by: rulebook/0.9.0
-  at: "2026-12-13T22:55:00Z"
-stale_after: "2027-06-11T22:55:00Z"
+  by: rulebook/0.10.0
+  at: "2026-12-13T23:15:26Z"
+stale_after: "2027-06-11T23:15:26Z"
 ---
 
 # CLI & MCP Reference

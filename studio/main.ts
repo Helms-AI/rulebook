@@ -88,7 +88,7 @@ let hostCaps: HostSurfaceCapabilities = {
   canOpenSidePaneFile: isEmbeddedIframe,
 };
 
-const app = new App({ name: "Rulebook Network", version: "0.9.0" }, {});
+const app = new App({ name: "Rulebook Network", version: "0.10.0" }, {});
 
 /** Antigravity's own request for its auxiliary pane. It is outside the SDK's typed request union. */
 interface AntigravityAuxPaneBridge {
