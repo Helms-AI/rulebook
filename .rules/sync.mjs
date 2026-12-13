@@ -511,9 +511,9 @@ function serializeFrontmatter(data, { keyOrder = [], alwaysQuoteKeys = new Set()
 
 /**
  * Validate a parsed canonical rule's frontmatter object.
- * @param {ParsedFields} data @param {string} [relPath] @returns {RuleChecks}
+ * @param {ParsedFields} data @param {string} [relPath] @param {readonly string[]} [supported] @returns {RuleChecks}
  */
-function validateRuleFrontmatter(data, relPath = '<rule>') {
+function validateRuleFrontmatter(data, relPath = '<rule>', supported = VALID_HARNESSES) {
   /** @type {string[]} */
   const errors = [];
   const warnings = [];
@@ -563,11 +563,11 @@ function validateRuleFrontmatter(data, relPath = '<rule>') {
 
   if (data.harnesses !== undefined) {
     if (!Array.isArray(data.harnesses) || data.harnesses.length === 0) {
-      errors.push(`${relPath}: "harnesses" must be a non-empty list of: ${VALID_HARNESSES.join(', ')}`);
+      errors.push(`${relPath}: "harnesses" must be a non-empty list of: ${supported.join(', ')}`);
     } else {
       for (const h of data.harnesses) {
-        if (typeof h !== 'string' || !VALID_HARNESSES.includes(h)) {
-          errors.push(`${relPath}: unsupported harness "${h}" (allowed: ${VALID_HARNESSES.join(', ')})`);
+        if (typeof h !== 'string' || !supported.includes(h)) {
+          errors.push(`${relPath}: unsupported harness "${h}" (allowed: ${supported.join(', ')})`);
         }
       }
     }
@@ -1233,7 +1233,7 @@ function normalizeConfig(raw = {}) {
   return merged;
 }
 
-function validateConfig(cfg, raw = null) {
+function validateConfig(cfg, raw = null, supported = VALID_HARNESSES) {
   const errors = [];
   if (!cfg || typeof cfg !== 'object') {
     return ['Config must be a JSON object'];
@@ -1251,10 +1251,10 @@ function validateConfig(cfg, raw = null) {
     );
   }
   if (!Array.isArray(cfg.harnesses) || cfg.harnesses.length === 0) {
-    errors.push(`"harnesses" must be a non-empty array of: ${VALID_HARNESSES.join(', ')}`);
+    errors.push(`"harnesses" must be a non-empty array of: ${supported.join(', ')}`);
   } else {
     for (const h of cfg.harnesses) {
-      if (!VALID_HARNESSES.includes(h)) {
+      if (!supported.includes(h)) {
         errors.push(`Unsupported harness "${h}" in config.json`);
       }
     }
@@ -1301,7 +1301,7 @@ function validateConfig(cfg, raw = null) {
   return errors;
 }
 
-function loadConfig(repoRoot) {
+function loadConfig(repoRoot, supported = VALID_HARNESSES) {
   const file = configPath(repoRoot);
   if (!fs.existsSync(file)) {
     return { exists: false, config: normalizeConfig({ initialized: false }), raw: null, needsMigration: false, errors: [] };
@@ -1309,7 +1309,7 @@ function loadConfig(repoRoot) {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
     const config = normalizeConfig(parsed);
-    const errors = validateConfig(config, parsed);
+    const errors = validateConfig(config, parsed, supported);
     const needsMigration = parsed.version !== CONFIG_VERSION || parsed.hub !== undefined;
     return { exists: true, config, raw: parsed, needsMigration, errors };
   } catch (err) {
@@ -1377,7 +1377,7 @@ function saveProjectLocalConfig(repoRoot, data) {
   fs.writeFileSync(file, `${JSON.stringify(clean, null, 2)}\n`, 'utf8');
 }
 
-function normalizeGlobalConfig(raw = {}) {
+function normalizeGlobalConfig(raw = {}, supported = VALID_HARNESSES) {
   const rawGlobal = raw.global && typeof raw.global === 'object' ? raw.global : {};
   const cleanGlobal = { ...rawGlobal };
   delete cleanGlobal.hub;
@@ -1388,7 +1388,7 @@ function normalizeGlobalConfig(raw = {}) {
       cleanGlobal.harnesses === 'auto'
         ? 'auto'
         : Array.isArray(cleanGlobal.harnesses)
-          ? cleanGlobal.harnesses.filter((h) => VALID_HARNESSES.includes(h))
+          ? cleanGlobal.harnesses.filter((h) => supported.includes(h))
           : [...DEFAULT_GLOBAL_CONFIG.global.harnesses],
     budgets: {
       ...DEFAULT_BUDGETS,
@@ -1461,14 +1461,14 @@ function validateGlobalConfig(cfg, raw = null) {
   return errors;
 }
 
-function loadGlobalConfig(env = process.env) {
+function loadGlobalConfig(env = process.env, supported = VALID_HARNESSES) {
   const file = globalConfigPath(env);
   if (!fs.existsSync(file)) {
     return { exists: false, path: file, config: normalizeGlobalConfig({}), raw: null, needsMigration: false, errors: [] };
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const config = normalizeGlobalConfig(parsed);
+    const config = normalizeGlobalConfig(parsed, supported);
     const errors = validateGlobalConfig(config, parsed);
     const needsMigration = parsed.version !== CONFIG_VERSION || parsed.global?.hub !== undefined;
     return { exists: true, path: file, config, raw: parsed, needsMigration, errors };
@@ -1844,23 +1844,71 @@ function migrateConfig({
 }
 
 
-// Pluggable 6-harness adapter registry (claude, codex, antigravity, cursor, copilot, windsurf).
-// Pure { fs, os, path } module so standalone embedded `.rules/sync.mjs` can bundle it cleanly.
+// @ts-check
+/** @import {HarnessAdapter, HarnessRegistry} from './adapter-contracts.mjs' */
+
+/**
+ * Snapshot trusted strategies once. A request's configuration only selects identifiers.
+ * @param {readonly HarnessAdapter[]} bindings
+ * @returns {HarnessRegistry}
+ */
+function createHarnessRegistry(bindings) {
+  /** @type {Set<string>} */
+  const names = new Set();
+  const adapters = bindings.map(binding => {
+    if (!binding.id.trim() || names.has(binding.id)) throw new Error('Invalid or duplicate adapter: ' + binding.id);
+    names.add(binding.id);
+    return Object.freeze({ ...binding });
+  });
+  /** @type {HarnessRegistry} */
+  const registry = {
+    ids: Object.freeze([...names]),
+    project(context) {
+      const selected = adapters.filter(adapter => context.enabled.includes(adapter.id));
+      for (const adapter of selected) adapter.begin?.(context);
+      const modular = selected.filter(adapter => adapter.project)
+        .sort((a, b) => (a.projectOrder ?? 0) - (b.projectOrder ?? 0));
+      for (const rule of context.validRules) {
+        if (rule.frontmatter.mode === 'always') continue;
+        const targets = rule.frontmatter.harnesses;
+        for (const adapter of modular) {
+          if (targets?.length && !targets.includes(adapter.id)) continue;
+          adapter.project?.(context, rule);
+        }
+      }
+      for (const adapter of selected) adapter.finish?.(context);
+    },
+    global(context) {
+      for (const adapter of adapters) {
+        if (context.enabled.includes(adapter.id)) adapter.global(context);
+      }
+    },
+  };
+  return Object.freeze(registry);
+}
+
+
+// @ts-check
+/** @import {HarnessAdapter, ProjectContext, GlobalContext, ProjectPlanContext, GlobalPlanContext, Banner, ManagedBlock, ClassificationOptions, Classification} from './adapter-contracts.mjs' */
+/** @import {Rule} from './simulation.mts' */
 
 
 
 
 
 
+/** @param {string} p @returns {string} */
 function toPosixPath(p) {
   return String(p).split(path.sep).join('/');
 }
 
+/** @param {Rule} rule @param {string} harness @param {readonly string[]} enabledHarnesses @returns {boolean} */
 function adapterTargetsHarness(rule, harness, enabledHarnesses) {
   const list = rule.frontmatter.harnesses ?? enabledHarnesses;
   return enabledHarnesses.includes(harness) && list.includes(harness);
 }
 
+/** @param {string | null} existingContent @param {string} inner @param {string} mode @param {string} sourceLabel @param {Banner} generatedBanner @param {ManagedBlock} renderManagedBlock @returns {string} */
 function renderManagedOrGeneratedRoot(existingContent, inner, mode, sourceLabel, generatedBanner, renderManagedBlock) {
   if (mode === 'managed-section') {
     return renderManagedBlock(existingContent, inner, sourceLabel);
@@ -1872,209 +1920,369 @@ function renderManagedOrGeneratedRoot(existingContent, inner, mode, sourceLabel,
 
 const EXTRA_ADAPTER_IDS = ['cursor', 'copilot', 'windsurf'];
 
-// Compile project-scope projections for extra adapters (cursor, copilot, windsurf) cleanly alongside core 3.
-function compileExtraProjectAdapters({
-  root,
-  config,
-  enabled,
-  validRules,
-  alwaysRules,
-  projections,
-  ruleProjections,
-  generatedBanner,
-  renderManagedBlock,
-}) {
-  // 1. Cursor (.cursor/rules/rulebook-<slug>.mdc)
-  if (enabled.includes('cursor')) {
-    for (const rule of validRules) {
-      if (!adapterTargetsHarness(rule, 'cursor', enabled)) continue;
-      const mode = rule.frontmatter.mode;
-      const dest = `.cursor/rules/rulebook-${rule.slug}.mdc`;
-      const fmData = {
-        description: rule.frontmatter.description || `Canonical rule: ${rule.slug}`,
-      };
-      if (mode === 'always') {
-        fmData.alwaysApply = true;
-      } else if (mode === 'glob') {
-        fmData.globs = (rule.frontmatter.paths || []).join(', ');
-        fmData.alwaysApply = false;
-      } else {
-        fmData.alwaysApply = false;
-      }
-      const fm = serializeFrontmatter(fmData, {
-        keyOrder: ['description', 'globs', 'alwaysApply'],
-        alwaysQuoteKeys: new Set(['description', 'globs']),
-      });
-      projections.set(dest, {
-        content: `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`,
-        sourcePath: rule.sourcePath,
-        harness: 'cursor',
-        mode,
-      });
-      ruleProjections.get(rule.relPath).push(dest);
-    }
-  }
+/** @param {Map<string, string[]>} index @param {string} source @param {string} destination @returns {void} */
+function recordDestination(index, source, destination) {
+  const targets = index.get(source);
+  if (!targets) throw new Error('Missing rule projection index: ' + source);
+  targets.push(destination);
+}
 
-  // 2. GitHub Copilot (.github/copilot-instructions.md + .github/instructions/rulebook-<slug>.instructions.md)
-  if (enabled.includes('copilot')) {
-    const copilotAlways = alwaysRules.filter((r) => adapterTargetsHarness(r, 'copilot', enabled));
-    if (copilotAlways.length > 0) {
-      const inner = copilotAlways.map((r) => r.body).filter(Boolean).join('\n\n').trim();
-      const dest = '.github/copilot-instructions.md';
-      const abs = path.join(root, dest);
-      const existing = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
-      projections.set(dest, {
-        content: renderManagedOrGeneratedRoot(
-          existing,
-          inner,
-          config.agentsMdMode,
-          '.rules/',
-          generatedBanner,
-          renderManagedBlock,
-        ),
-        sourcePath: '.rules/',
-        harness: 'copilot',
-        mode: 'always',
-      });
-      for (const r of copilotAlways) ruleProjections.get(r.relPath).push(dest);
-    }
-
-    for (const rule of validRules) {
-      if (rule.frontmatter.mode !== 'glob' || !adapterTargetsHarness(rule, 'copilot', enabled)) continue;
-      const dest = `.github/instructions/rulebook-${rule.slug}.instructions.md`;
-      const fm = serializeFrontmatter(
-        {
-          applyTo: (rule.frontmatter.paths || []).join(','),
-          description: rule.frontmatter.description || `Apply to ${(rule.frontmatter.paths || []).join(', ')}`,
-        },
-        {
-          keyOrder: ['applyTo', 'description'],
-          alwaysQuoteKeys: new Set(['applyTo', 'description']),
-        },
-      );
-      projections.set(dest, {
-        content: `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`,
-        sourcePath: rule.sourcePath,
-        harness: 'copilot',
-        mode: 'glob',
-      });
-      ruleProjections.get(rule.relPath).push(dest);
-    }
-  }
-
-  // 3. Windsurf (.windsurf/rules/rulebook-<slug>.md)
-  if (enabled.includes('windsurf')) {
-    for (const rule of validRules) {
-      if (!adapterTargetsHarness(rule, 'windsurf', enabled)) continue;
-      const mode = rule.frontmatter.mode;
-      const dest = `.windsurf/rules/rulebook-${rule.slug}.md`;
-      const fmData = {};
-      if (mode === 'always') {
-        fmData.trigger = 'always_on';
-      } else if (mode === 'glob') {
-        const converted = toAntigravityGlobs(rule.frontmatter.paths || []);
-        fmData.trigger = 'glob';
-        fmData.globs = converted.globsString;
-      } else if (mode === 'on-demand') {
-        fmData.trigger = 'model_decision';
-      } else {
-        fmData.trigger = 'manual';
-      }
-      if (rule.frontmatter.description) fmData.description = rule.frontmatter.description;
-      const fm = serializeFrontmatter(fmData, {
-        keyOrder: ['trigger', 'description', 'globs'],
-        alwaysQuoteKeys: new Set(['description', 'globs']),
-      });
-      projections.set(dest, {
-        content: `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`,
-        sourcePath: rule.sourcePath,
-        harness: 'windsurf',
-        mode,
-      });
-      ruleProjections.get(rule.relPath).push(dest);
+/** @param {ProjectPlanContext} context @returns {void} */
+function beginClaude({ enabled, config, projections, ruleProjections, sharedRules, shimPath, shimImport }) {
+  const asRule = config.claudeShim === 'rules';
+  const shim = asRule ? shimPath : 'CLAUDE.md';
+  projections.set(shim, {
+    content: asRule ? shimImport : '@AGENTS.md\n',
+    sourcePath: '.rules/',
+    harness: 'claude',
+    mode: 'always',
+  });
+  for (const r of sharedRules) {
+    if (adapterTargetsHarness(r, 'claude', enabled)) {
+      recordDestination(ruleProjections, r.relPath, shim);
     }
   }
 }
 
-// Compile global-scope projections for extra adapters (cursor, copilot, windsurf).
-function compileExtraGlobalAdapters({
-  harnessHomes,
-  rulesRoot,
-  globalCfg,
-  enabled,
-  validRules,
-  alwaysRules,
-  projections,
-  ruleProjections,
-  generatedBanner,
-  renderManagedBlock,
-}) {
+/**
+ * Global and project scopes share native rule formats. Only destinations and ownership differ.
+ * @param {ProjectPlanContext | GlobalPlanContext} context
+ * @param {Rule} rule
+ * @param {'claude' | 'antigravity'} harness
+ * @param {string} dest
+ * @param {string} header
+ * @returns {void}
+ */
+function emitModular(context, rule, harness, dest, header) {
+  context.projections.set(dest, {
+    content: `${header}${context.generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`,
+    sourcePath: rule.sourcePath,
+    harness,
+    mode: rule.frontmatter.mode,
+    ...('globalCfg' in context ? { isRootManaged: false } : {}),
+  });
+  recordDestination(context.ruleProjections, rule.relPath, dest);
+}
+
+/** @param {ProjectPlanContext | GlobalPlanContext} context @param {Rule} rule @returns {void} */
+function projectClaude(context, rule) {
+  const { mode, paths, description } = rule.frontmatter;
+  const global = 'globalCfg' in context;
+  const config = global ? context.globalCfg : context.config;
+  if (mode === 'glob') {
+    const dest = global
+      ? path.join(context.harnessHomes.claude, 'rules', 'rulebook', rule.relPath)
+      : `.claude/rules/${rule.relPath}`;
+    if (!global && context.config.claudeShim === 'rules' && dest.toLowerCase() === context.shimPath) {
+      context.errors.push(`${rule.sourcePath}: Claude rule collides with ${context.shimPath}`);
+      return;
+    }
+    const header = serializeFrontmatter({ paths }, { keyOrder: ['paths'], alwaysQuoteKeys: new Set(['paths']) });
+    emitModular(context, rule, 'claude', dest, header);
+  } else if ((mode === 'on-demand' && config.claudeOnDemand === 'skill') ||
+             (mode === 'manual' && config.claudeManual === 'skill')) {
+    const name = `rule-${rule.slug}`;
+    const dest = global
+      ? path.join(context.harnessHomes.claude, 'skills', name, 'SKILL.md')
+      : `.claude/skills/${name}/SKILL.md`;
+    const flag = mode === 'manual' ? 'disable-model-invocation' : 'user-invocable';
+    const header = serializeFrontmatter({ name, description, [flag]: mode === 'manual' },
+      { keyOrder: ['name', 'description', flag], alwaysQuoteKeys: new Set(['description']) });
+    emitModular(context, rule, 'claude', dest, header);
+  }
+}
+
+/** @param {ProjectPlanContext | GlobalPlanContext} context @param {Rule} rule @returns {void} */
+function projectAntigravity(context, rule) {
+  const { mode, paths = [], description } = rule.frontmatter;
+  const dest = 'globalCfg' in context
+    ? path.join(context.harnessHomes.antigravity, 'rules', `rulebook--${rule.slug}.md`)
+    : `.agents/rules/${rule.slug}.md`;
+  if (mode === 'glob') {
+    const converted = toAntigravityGlobs(paths);
+    for (const e of converted.errors) context.errors.push(`${rule.sourcePath}: ${e}`);
+    for (const w of converted.warnings) context.warnings.push(`${rule.sourcePath}: ${w}`);
+    const desc = description?.trim() || `Apply rules for ${paths.join(', ')}`;
+    const header = serializeFrontmatter(
+      { trigger: 'glob', description: desc, globs: converted.globsString },
+      { keyOrder: ['trigger', 'description', 'globs'], alwaysQuoteKeys: new Set(['description', 'globs']) },
+    );
+    emitModular(context, rule, 'antigravity', dest, header);
+  } else {
+    const trigger = mode === 'on-demand' ? 'model_decision' : 'manual';
+    const header = serializeFrontmatter({ trigger, description },
+      { keyOrder: ['trigger', 'description'], alwaysQuoteKeys: new Set(['description']) });
+    emitModular(context, rule, 'antigravity', dest, header);
+  }
+}
+
+/** @param {ProjectPlanContext} context @param {Rule} rule @returns {void} */
+function projectCodex({ config, ruleProjections }, rule) {
+  if (config.codexIndex) {
+    recordDestination(ruleProjections, rule.relPath, 'AGENTS.md#modular-rules-index');
+  }
+}
+
+/** @param {GlobalPlanContext} context @returns {void} */
+function globalClaude(context) {
+  const { enabled, validRules, alwaysRules, projections, ruleProjections, harnessHomes, rulesRoot, globalCfg, renderGlobalRootFile } = context;
   const rootMode = globalCfg.rootFileMode || 'managed-section';
+  const claudeAlways = alwaysRules.filter((r) => adapterTargetsHarness(r, 'claude', enabled));
+  const claudeAlwaysInner = claudeAlways.map((r) => r.body).filter(Boolean).join('\n\n').trim();
+  const claudeRootFile = path.join(harnessHomes.claude, 'CLAUDE.md');
+  projections.set(claudeRootFile, {
+    content: renderGlobalRootFile(claudeRootFile, claudeAlwaysInner, rootMode, rulesRoot),
+    sourcePath: rulesRoot,
+    harness: 'claude',
+    mode: 'always',
+    isRootManaged: rootMode === 'managed-section',
+  });
+  for (const r of claudeAlways) recordDestination(ruleProjections, r.relPath, claudeRootFile);
 
-  // Cursor global rules (~/.cursor/rules/rulebook-<slug>.mdc)
-  if (enabled.includes('cursor') && harnessHomes.cursor) {
-    for (const rule of validRules) {
-      if (!adapterTargetsHarness(rule, 'cursor', enabled)) continue;
-      const mode = rule.frontmatter.mode;
-      const dest = path.join(harnessHomes.cursor, 'rules', `rulebook-${rule.slug}.mdc`);
-      const fmData = {
-        description: rule.frontmatter.description || `Global rule: ${rule.slug}`,
-        ...(mode === 'glob' ? { globs: (rule.frontmatter.paths || []).join(', ') } : {}),
-        alwaysApply: mode === 'always',
-      };
-      const fm = serializeFrontmatter(fmData, {
-        keyOrder: ['description', 'globs', 'alwaysApply'],
-        alwaysQuoteKeys: new Set(['description', 'globs']),
-      });
-      projections.set(dest, {
-        content: `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`,
-        sourcePath: rule.sourcePath,
-        harness: 'cursor',
-        mode,
-        isRootManaged: false,
-      });
-      ruleProjections.get(rule.relPath).push(dest);
-    }
+  for (const rule of validRules) {
+    const mode = rule.frontmatter.mode;
+    if (mode === 'always' || !adapterTargetsHarness(rule, 'claude', enabled)) continue;
+    projectClaude(context, rule);
+  }
+}
+
+/** @param {GlobalPlanContext} context @returns {void} */
+function globalCodex({ enabled, validRules, alwaysRules, projections, ruleProjections, harnessHomes, rulesRoot, globalCfg, renderGlobalRootFile, buildCodexIndex }) {
+  const rootMode = globalCfg.rootFileMode || 'managed-section';
+  const codexAlways = alwaysRules.filter((r) => adapterTargetsHarness(r, 'codex', enabled));
+  const codexModular = validRules
+    .filter((r) => r.frontmatter.mode !== 'always' && adapterTargetsHarness(r, 'codex', enabled))
+    .sort((a, b) => a.relPath.localeCompare(b.relPath));
+  const codexInner = buildCodexIndex(codexAlways, codexModular);
+  const codexRootFile = path.join(harnessHomes.codex, 'AGENTS.md');
+  projections.set(codexRootFile, {
+    content: renderGlobalRootFile(codexRootFile, codexInner, rootMode, rulesRoot),
+    sourcePath: rulesRoot,
+    harness: 'codex',
+    mode: 'always',
+    isRootManaged: rootMode === 'managed-section',
+  });
+  for (const r of codexAlways) recordDestination(ruleProjections, r.relPath, codexRootFile);
+  for (const r of codexModular) recordDestination(ruleProjections, r.relPath, `${codexRootFile}#modular-rules-index`);
+}
+
+/** @param {GlobalPlanContext} context @returns {void} */
+function globalAntigravity(context) {
+  const { enabled, validRules, alwaysRules, projections, ruleProjections, harnessHomes, rulesRoot, globalCfg, renderGlobalRootFile } = context;
+  const rootMode = globalCfg.rootFileMode || 'managed-section';
+  const agAlways = alwaysRules.filter((r) => adapterTargetsHarness(r, 'antigravity', enabled));
+  const agAlwaysInner = agAlways.map((r) => r.body).filter(Boolean).join('\n\n').trim();
+  const agRootFile = path.join(harnessHomes.antigravity, 'AGENTS.md');
+  projections.set(agRootFile, {
+    content: renderGlobalRootFile(agRootFile, agAlwaysInner, rootMode, rulesRoot),
+    sourcePath: rulesRoot,
+    harness: 'antigravity',
+    mode: 'always',
+    isRootManaged: rootMode === 'managed-section',
+  });
+  for (const r of agAlways) recordDestination(ruleProjections, r.relPath, agRootFile);
+
+  for (const rule of validRules) {
+    const mode = rule.frontmatter.mode;
+    if (mode === 'always' || !adapterTargetsHarness(rule, 'antigravity', enabled)) continue;
+    projectAntigravity(context, rule);
+  }
+}
+
+/** @param {ProjectContext} context @returns {void} */
+function projectCursor({ enabled, validRules, projections, ruleProjections, generatedBanner }) {
+  for (const rule of validRules) {
+    if (!adapterTargetsHarness(rule, 'cursor', enabled)) continue;
+    const mode = rule.frontmatter.mode;
+    const dest = `.cursor/rules/rulebook-${rule.slug}.mdc`;
+    const fmData = {
+      description: rule.frontmatter.description || `Canonical rule: ${rule.slug}`,
+      ...(mode === 'glob' ? { globs: (rule.frontmatter.paths || []).join(', ') } : {}),
+      alwaysApply: mode === 'always',
+    };
+    const fm = serializeFrontmatter(fmData, {
+      keyOrder: ['description', 'globs', 'alwaysApply'],
+      alwaysQuoteKeys: new Set(['description', 'globs']),
+    });
+    projections.set(dest, {
+      content: `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`,
+      sourcePath: rule.sourcePath,
+      harness: 'cursor',
+      mode,
+    });
+    recordDestination(ruleProjections, rule.relPath, dest);
+  }
+}
+
+/** @param {GlobalContext} context @returns {void} */
+function globalCursor({ enabled, validRules, projections, ruleProjections, generatedBanner, harnessHomes }) {
+  if (!harnessHomes.cursor) return;
+  for (const rule of validRules) {
+    if (!adapterTargetsHarness(rule, 'cursor', enabled)) continue;
+    const mode = rule.frontmatter.mode;
+    const dest = path.join(harnessHomes.cursor, 'rules', `rulebook-${rule.slug}.mdc`);
+    const fmData = {
+      description: rule.frontmatter.description || `Global rule: ${rule.slug}`,
+      ...(mode === 'glob' ? { globs: (rule.frontmatter.paths || []).join(', ') } : {}),
+      alwaysApply: mode === 'always',
+    };
+    const fm = serializeFrontmatter(fmData, {
+      keyOrder: ['description', 'globs', 'alwaysApply'],
+      alwaysQuoteKeys: new Set(['description', 'globs']),
+    });
+    projections.set(dest, {
+      content: `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`,
+      sourcePath: rule.sourcePath,
+      harness: 'cursor',
+      mode,
+      isRootManaged: false,
+    });
+    recordDestination(ruleProjections, rule.relPath, dest);
+  }
+}
+
+/** @param {ProjectContext} context @returns {void} */
+function projectCopilot({ enabled, root, config, validRules, alwaysRules, projections, ruleProjections, generatedBanner, renderManagedBlock }) {
+  const copilotAlways = alwaysRules.filter((r) => adapterTargetsHarness(r, 'copilot', enabled));
+  if (copilotAlways.length > 0) {
+    const inner = copilotAlways.map((r) => r.body).filter(Boolean).join('\n\n').trim();
+    const dest = '.github/copilot-instructions.md';
+    const abs = path.join(root, dest);
+    const existing = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
+    projections.set(dest, {
+      content: renderManagedOrGeneratedRoot(
+        existing,
+        inner,
+        config.agentsMdMode,
+        '.rules/',
+        generatedBanner,
+        renderManagedBlock,
+      ),
+      sourcePath: '.rules/',
+      harness: 'copilot',
+      mode: 'always',
+    });
+    for (const r of copilotAlways) recordDestination(ruleProjections, r.relPath, dest);
   }
 
-  // Copilot global instructions (~/.copilot/copilot-instructions.md)
-  if (enabled.includes('copilot') && harnessHomes.copilot) {
-    const copilotAlways = alwaysRules.filter((r) => adapterTargetsHarness(r, 'copilot', enabled));
-    if (copilotAlways.length > 0) {
-      const inner = copilotAlways.map((r) => r.body).filter(Boolean).join('\n\n').trim();
-      const dest = path.join(harnessHomes.copilot, 'copilot-instructions.md');
-      const existing = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
-      projections.set(dest, {
-        content: renderManagedOrGeneratedRoot(existing, inner, rootMode, rulesRoot, generatedBanner, renderManagedBlock),
-        sourcePath: rulesRoot,
-        harness: 'copilot',
-        mode: 'always',
-        isRootManaged: rootMode === 'managed-section',
-      });
-      for (const r of copilotAlways) ruleProjections.get(r.relPath).push(dest);
-    }
+  for (const rule of validRules) {
+    if (rule.frontmatter.mode !== 'glob' || !adapterTargetsHarness(rule, 'copilot', enabled)) continue;
+    const dest = `.github/instructions/rulebook-${rule.slug}.instructions.md`;
+    const fm = serializeFrontmatter(
+      {
+        applyTo: (rule.frontmatter.paths || []).join(','),
+        description: rule.frontmatter.description || `Apply to ${(rule.frontmatter.paths || []).join(', ')}`,
+      },
+      {
+        keyOrder: ['applyTo', 'description'],
+        alwaysQuoteKeys: new Set(['applyTo', 'description']),
+      },
+    );
+    projections.set(dest, {
+      content: `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`,
+      sourcePath: rule.sourcePath,
+      harness: 'copilot',
+      mode: 'glob',
+    });
+    recordDestination(ruleProjections, rule.relPath, dest);
   }
+}
 
-  // Windsurf global rules (~/.codeium/windsurf/memories/global_rules.md)
-  if (enabled.includes('windsurf') && harnessHomes.windsurf) {
-    const wsAlways = alwaysRules.filter((r) => adapterTargetsHarness(r, 'windsurf', enabled));
-    if (wsAlways.length > 0) {
-      const inner = wsAlways.map((r) => r.body).filter(Boolean).join('\n\n').trim();
-      const dest = path.join(harnessHomes.windsurf, 'memories', 'global_rules.md');
-      const existing = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
-      projections.set(dest, {
-        content: renderManagedOrGeneratedRoot(existing, inner, rootMode, rulesRoot, generatedBanner, renderManagedBlock),
-        sourcePath: rulesRoot,
-        harness: 'windsurf',
-        mode: 'always',
-        isRootManaged: rootMode === 'managed-section',
-      });
-      for (const r of wsAlways) ruleProjections.get(r.relPath).push(dest);
-    }
+/** @param {GlobalContext} context @returns {void} */
+function globalCopilot({ enabled, alwaysRules, projections, ruleProjections, generatedBanner, renderManagedBlock, harnessHomes, rulesRoot, globalCfg }) {
+  if (!harnessHomes.copilot) return;
+  const rootMode = globalCfg.rootFileMode || 'managed-section';
+  const copilotAlways = alwaysRules.filter((r) => adapterTargetsHarness(r, 'copilot', enabled));
+  if (copilotAlways.length > 0) {
+    const inner = copilotAlways.map((r) => r.body).filter(Boolean).join('\n\n').trim();
+    const dest = path.join(harnessHomes.copilot, 'copilot-instructions.md');
+    const existing = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
+    projections.set(dest, {
+      content: renderManagedOrGeneratedRoot(existing, inner, rootMode, rulesRoot, generatedBanner, renderManagedBlock),
+      sourcePath: rulesRoot,
+      harness: 'copilot',
+      mode: 'always',
+      isRootManaged: rootMode === 'managed-section',
+    });
+    for (const r of copilotAlways) recordDestination(ruleProjections, r.relPath, dest);
   }
+}
+
+/** @param {ProjectContext} context @returns {void} */
+function projectWindsurf({ enabled, validRules, projections, ruleProjections, generatedBanner }) {
+  for (const rule of validRules) {
+    if (!adapterTargetsHarness(rule, 'windsurf', enabled)) continue;
+    const mode = rule.frontmatter.mode;
+    const dest = `.windsurf/rules/rulebook-${rule.slug}.md`;
+    const triggers = { always: 'always_on', glob: 'glob', 'on-demand': 'model_decision', manual: 'manual' };
+    const fmData = {
+      trigger: triggers[mode],
+      ...(mode === 'glob' ? { globs: toAntigravityGlobs(rule.frontmatter.paths || []).globsString } : {}),
+      ...(rule.frontmatter.description ? { description: rule.frontmatter.description } : {}),
+    };
+    const fm = serializeFrontmatter(fmData, {
+      keyOrder: ['trigger', 'description', 'globs'],
+      alwaysQuoteKeys: new Set(['description', 'globs']),
+    });
+    projections.set(dest, {
+      content: `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`,
+      sourcePath: rule.sourcePath,
+      harness: 'windsurf',
+      mode,
+    });
+    recordDestination(ruleProjections, rule.relPath, dest);
+  }
+}
+
+/** @param {GlobalContext} context @returns {void} */
+function globalWindsurf({ enabled, alwaysRules, projections, ruleProjections, generatedBanner, renderManagedBlock, harnessHomes, rulesRoot, globalCfg }) {
+  if (!harnessHomes.windsurf) return;
+  const rootMode = globalCfg.rootFileMode || 'managed-section';
+  const wsAlways = alwaysRules.filter((r) => adapterTargetsHarness(r, 'windsurf', enabled));
+  if (wsAlways.length > 0) {
+    const inner = wsAlways.map((r) => r.body).filter(Boolean).join('\n\n').trim();
+    const dest = path.join(harnessHomes.windsurf, 'memories', 'global_rules.md');
+    const existing = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
+    projections.set(dest, {
+      content: renderManagedOrGeneratedRoot(existing, inner, rootMode, rulesRoot, generatedBanner, renderManagedBlock),
+      sourcePath: rulesRoot,
+      harness: 'windsurf',
+      mode: 'always',
+      isRootManaged: rootMode === 'managed-section',
+    });
+    for (const r of wsAlways) recordDestination(ruleProjections, r.relPath, dest);
+  }
+}
+
+
+/** @type {readonly HarnessAdapter[]} */
+const builtInAdapters = Object.freeze([
+  { id: 'claude', begin: beginClaude, project: projectClaude, global: globalClaude },
+  { id: 'codex', project: projectCodex, global: globalCodex, projectOrder: 1 },
+  { id: 'antigravity', project: projectAntigravity, global: globalAntigravity },
+  { id: 'cursor', finish: projectCursor, global: globalCursor },
+  { id: 'copilot', finish: projectCopilot, global: globalCopilot },
+  { id: 'windsurf', finish: projectWindsurf, global: globalWindsurf },
+].map(binding => Object.freeze(binding)));
+
+const defaultHarnessRegistry = createHarnessRegistry(builtInAdapters);
+
+/** @param {ProjectContext} context @returns {void} */
+function compileExtraProjectAdapters(context) {
+  if (context.enabled.includes('cursor')) projectCursor(context);
+  if (context.enabled.includes('copilot')) projectCopilot(context);
+  if (context.enabled.includes('windsurf')) projectWindsurf(context);
+}
+
+/** @param {GlobalContext} context @returns {void} */
+function compileExtraGlobalAdapters(context) {
+  if (context.enabled.includes('cursor')) globalCursor(context);
+  if (context.enabled.includes('copilot')) globalCopilot(context);
+  if (context.enabled.includes('windsurf')) globalWindsurf(context);
 }
 
 // Identify whether an absolute or relative path belongs to a native harness rule/instruction/policy surface.
+/** @param {string} filePath @param {ClassificationOptions} [options] @returns {Classification | null} */
 function classifyHarnessFile(filePath, { repoRoot = null, harnessHomes = null, env = process.env } = {}) {
   const abs = path.resolve(filePath);
   const posixAbs = toPosixPath(abs);
@@ -2098,16 +2306,17 @@ function classifyHarnessFile(filePath, { repoRoot = null, harnessHomes = null, e
   }
 
   // Global-scope check
-  const home = path.resolve(env.HOME || env.USERPROFILE || os.homedir());
+  const home = path.resolve(env['HOME'] || env['USERPROFILE'] || os.homedir());
   const homes = harnessHomes || {
-    claude: path.resolve(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude')),
-    codex: path.resolve(env.CODEX_HOME || path.join(home, '.codex')),
-    antigravity: path.resolve(env.GEMINI_CONFIG_DIR || path.join(home, '.gemini', 'config')),
-    cursor: path.resolve(env.CURSOR_CONFIG_DIR || path.join(home, '.cursor')),
-    copilot: path.resolve(env.COPILOT_CONFIG_DIR || path.join(home, '.copilot')),
-    windsurf: path.resolve(env.WINDSURF_CONFIG_DIR || path.join(home, '.codeium', 'windsurf')),
+    claude: path.resolve(env['CLAUDE_CONFIG_DIR'] || path.join(home, '.claude')),
+    codex: path.resolve(env['CODEX_HOME'] || path.join(home, '.codex')),
+    antigravity: path.resolve(env['GEMINI_CONFIG_DIR'] || path.join(home, '.gemini', 'config')),
+    cursor: path.resolve(env['CURSOR_CONFIG_DIR'] || path.join(home, '.cursor')),
+    copilot: path.resolve(env['COPILOT_CONFIG_DIR'] || path.join(home, '.copilot')),
+    windsurf: path.resolve(env['WINDSURF_CONFIG_DIR'] || path.join(home, '.codeium', 'windsurf')),
   };
 
+  /** @param {string} base @param {(relative: string) => boolean} relCheck @returns {string | null} */
   const under = (base, relCheck) => {
     const absBase = path.resolve(base);
     if (!abs.startsWith(absBase + path.sep)) return null;
@@ -3332,7 +3541,7 @@ function computeBudgetByOrigin(validRules) {
  *     unless they share an explicit frontmatter `id:` or declare `overrides: "<hub>/<rel>"`.
  *   - Rules marked `locked: true` cannot be overridden by any higher-precedence hub or local rule.
  */
-function resolveValidRulesWithOverrides(rules, { hubOrder = [], lock = null } = {}) {
+function resolveValidRulesWithOverrides(rules, { hubOrder = [], lock = null, supported = VALID_HARNESSES } = {}) {
   const errors = [];
   const warnings = [];
   const lockedViolations = [];
@@ -3351,7 +3560,7 @@ function resolveValidRulesWithOverrides(rules, { hubOrder = [], lock = null } = 
       continue;
     }
 
-    const validation = validateRuleFrontmatter(rule.frontmatter, rule.sourcePath);
+    const validation = validateRuleFrontmatter(rule.frontmatter, rule.sourcePath, supported);
     errors.push(...validation.errors);
     warnings.push(...validation.warnings);
 
@@ -3541,15 +3750,15 @@ function resolveValidRulesWithOverrides(rules, { hubOrder = [], lock = null } = 
 }
 
 // Pure planning step: compute every desired output projection from `.rules/` without touching disk.
-function planProjections(repoRoot, change = null) {
+function planProjections(repoRoot, change = null, registry = defaultHarnessRegistry) {
   const root = path.resolve(repoRoot);
-  const { exists: configExists, config, needsMigration, errors: configErrors } = loadConfig(root);
+  const { exists: configExists, config, needsMigration, errors: configErrors } = loadConfig(root, registry.ids);
   const lock = readHubLockAt(hubLockPath(root));
   const hubOrder = Array.isArray(lock?.resolvedOrder) && lock.resolvedOrder.length > 0
     ? lock.resolvedOrder
     : (config.hubs || []).map((h) => h.name).filter(Boolean);
   const rules = loadCanonicalRules(root, change);
-  const resolved = resolveValidRulesWithOverrides(rules, { hubOrder, lock });
+  const resolved = resolveValidRulesWithOverrides(rules, { hubOrder, lock, supported: registry.ids });
   const errors = [...configErrors, ...resolved.errors];
   const warnings = [...resolved.warnings];
   const validRules = resolved.validRules;
@@ -3595,167 +3804,10 @@ function planProjections(repoRoot, change = null) {
     ruleProjections.get(r.relPath).push('AGENTS.md');
   }
 
-  // 2. Plugin authors can keep project instructions out of the plugin root.
-  if (enabled.includes('claude')) {
-    const asRule = config.claudeShim === 'rules';
-    const shim = asRule ? CLAUDE_RULE_SHIM : 'CLAUDE.md';
-    projections.set(shim, {
-      content: asRule ? CLAUDE_RULE_IMPORT : '@AGENTS.md\n',
-      sourcePath: `${RULES_DIR_NAME}/`,
-      harness: 'claude',
-      mode: 'always',
-    });
-    for (const r of sharedRules) {
-      if (ruleTargetsHarness(r, 'claude', enabled)) {
-        ruleProjections.get(r.relPath).push(shim);
-      }
-    }
-  }
-
-  // 3. Modular per-harness projections
-  for (const rule of validRules) {
-    const mode = rule.frontmatter.mode;
-    if (mode === 'always') continue;
-
-    // 3a. Claude Code projections
-    if (ruleTargetsHarness(rule, 'claude', enabled)) {
-      if (mode === 'glob') {
-        const dest = `.claude/rules/${rule.relPath}`;
-        if (config.claudeShim === 'rules' && dest.toLowerCase() === CLAUDE_RULE_SHIM) {
-          errors.push(`${rule.sourcePath}: Claude rule collides with ${CLAUDE_RULE_SHIM}`);
-          continue;
-        }
-        const fm = serializeFrontmatter(
-          { paths: rule.frontmatter.paths },
-          { keyOrder: ['paths'], alwaysQuoteKeys: new Set(['paths']) },
-        );
-        const content = `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`;
-        projections.set(dest, {
-          content,
-          sourcePath: rule.sourcePath,
-          harness: 'claude',
-          mode,
-        });
-        ruleProjections.get(rule.relPath).push(dest);
-      } else if (mode === 'on-demand' && config.claudeOnDemand === 'skill') {
-        const skillName = `rule-${rule.slug}`;
-        const dest = `.claude/skills/${skillName}/SKILL.md`;
-        const fm = serializeFrontmatter(
-          {
-            name: skillName,
-            description: rule.frontmatter.description,
-            'user-invocable': false,
-          },
-          { keyOrder: ['name', 'description', 'user-invocable'], alwaysQuoteKeys: new Set(['description']) },
-        );
-        const content = `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`;
-        projections.set(dest, {
-          content,
-          sourcePath: rule.sourcePath,
-          harness: 'claude',
-          mode,
-        });
-        ruleProjections.get(rule.relPath).push(dest);
-      } else if (mode === 'manual' && config.claudeManual === 'skill') {
-        const skillName = `rule-${rule.slug}`;
-        const dest = `.claude/skills/${skillName}/SKILL.md`;
-        const fm = serializeFrontmatter(
-          {
-            name: skillName,
-            description: rule.frontmatter.description,
-            'disable-model-invocation': true,
-          },
-          { keyOrder: ['name', 'description', 'disable-model-invocation'], alwaysQuoteKeys: new Set(['description']) },
-        );
-        const content = `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`;
-        projections.set(dest, {
-          content,
-          sourcePath: rule.sourcePath,
-          harness: 'claude',
-          mode,
-        });
-        ruleProjections.get(rule.relPath).push(dest);
-      }
-    }
-
-    // 3b. Antigravity projections (always flat 1-level inside .agents/rules/<slug>.md)
-    if (ruleTargetsHarness(rule, 'antigravity', enabled)) {
-      const dest = `.agents/rules/${rule.slug}.md`;
-      if (mode === 'glob') {
-        const converted = toAntigravityGlobs(rule.frontmatter.paths);
-        for (const e of converted.errors) errors.push(`${rule.sourcePath}: ${e}`);
-        for (const w of converted.warnings) warnings.push(`${rule.sourcePath}: ${w}`);
-        const desc =
-          String(rule.frontmatter.description || '').trim() ||
-          `Apply rules for ${rule.frontmatter.paths.join(', ')}`;
-        const fm = serializeFrontmatter(
-          {
-            trigger: 'glob',
-            description: desc,
-            globs: converted.globsString,
-          },
-          { keyOrder: ['trigger', 'description', 'globs'], alwaysQuoteKeys: new Set(['description', 'globs']) },
-        );
-        const content = `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`;
-        projections.set(dest, {
-          content,
-          sourcePath: rule.sourcePath,
-          harness: 'antigravity',
-          mode,
-        });
-        ruleProjections.get(rule.relPath).push(dest);
-      } else if (mode === 'on-demand') {
-        const fm = serializeFrontmatter(
-          {
-            trigger: 'model_decision',
-            description: rule.frontmatter.description,
-          },
-          { keyOrder: ['trigger', 'description'], alwaysQuoteKeys: new Set(['description']) },
-        );
-        const content = `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`;
-        projections.set(dest, {
-          content,
-          sourcePath: rule.sourcePath,
-          harness: 'antigravity',
-          mode,
-        });
-        ruleProjections.get(rule.relPath).push(dest);
-      } else if (mode === 'manual') {
-        const fm = serializeFrontmatter(
-          {
-            trigger: 'manual',
-            description: rule.frontmatter.description,
-          },
-          { keyOrder: ['trigger', 'description'], alwaysQuoteKeys: new Set(['description']) },
-        );
-        const content = `${fm}${generatedBanner(rule.sourcePath)}\n\n${rule.body}\n`;
-        projections.set(dest, {
-          content,
-          sourcePath: rule.sourcePath,
-          harness: 'antigravity',
-          mode,
-        });
-        ruleProjections.get(rule.relPath).push(dest);
-      }
-    }
-
-    // 3c. Codex index reference tracking
-    if (config.codexIndex && ruleTargetsHarness(rule, 'codex', enabled)) {
-      ruleProjections.get(rule.relPath).push('AGENTS.md#modular-rules-index');
-    }
-  }
-
-  // 4. Extra harness adapters (cursor, copilot, windsurf)
-  compileExtraProjectAdapters({
-    root,
-    config,
-    enabled,
-    validRules,
-    alwaysRules,
-    projections,
-    ruleProjections,
-    generatedBanner,
-    renderManagedBlock,
+  registry.project({
+    root, config, enabled, validRules, alwaysRules, sharedRules, projections, ruleProjections,
+    generatedBanner, renderManagedBlock, errors, warnings,
+    shimPath: CLAUDE_RULE_SHIM, shimImport: CLAUDE_RULE_IMPORT,
   });
 
   // 5. Canonical executable policies (.rules/policies/*.json & hub policies -> Codex .rules + Claude settings.json)
@@ -4053,7 +4105,7 @@ function synchronizeProject(root, plan, { check = false, force = false, change =
 
 // Build a self-contained zero-dependency `.rules/sync.mjs` script by bundling the core pure ESM files.
 function buildEmbeddedSyncScript(libDir) {
-  const files = ['transaction.mjs', 'governance.mjs', 'frontmatter.mjs', 'globs.mjs', 'config.mjs', 'adapters.mjs', 'policy.mjs', 'compiler.mjs'];
+  const files = ['transaction.mjs', 'governance.mjs', 'frontmatter.mjs', 'globs.mjs', 'config.mjs', 'harness-registry.mjs', 'adapters.mjs', 'policy.mjs', 'compiler.mjs'];
   const header = [
     '#!/usr/bin/env node',
     `// rulebook-sync-version: ${PLUGIN_VERSION}`,

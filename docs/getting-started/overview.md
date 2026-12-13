@@ -6,13 +6,19 @@ status: stable
 tags: [overview, rulebook, claude, codex, antigravity, architecture]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T20:35:00Z"
-stale_after: "2027-06-11T20:35:00Z"
+  at: "2026-12-13T20:55:00Z"
+stale_after: "2027-06-11T20:55:00Z"
 ---
 
 # Rulebook Overview
 
 **Rulebook** is a zero-dependency Node.js (`>=22`) rules manager and stdio MCP server for **Claude Code**, **OpenAI Codex**, and **Google Antigravity**. You author rules once as canonical Markdown with strict YAML frontmatter — at project scope (`.rules/`) or global scope (`~/.config/rulebook/rules/`) — and compile deterministic, drift-free native projections with **zero double-loading**.
+
+## Harness adapters
+
+Each projection plan uses a fixed registry of trusted rendering strategies. The compiler resolves overrides, validates shared instructions and plans policies. Adapters translate the validated rules into native files. The project pipeline runs setup, routes modular rules by harness, then runs the remaining renderers. Global adapters run once per enabled harness.
+
+For a custom in-process planner, import `createHarnessRegistry` from `lib/harness-registry.mjs` and `builtInAdapters` from `lib/adapters.mjs`. Supply an array of built-in and custom `HarnessAdapter` bindings. Replace an existing binding by ID before constructing the registry. Duplicate IDs are rejected. Pass the registry as the third argument of `planProjections(root, null, registry)` or `planGlobalProjections(env, null, registry)`. The planner uses its IDs to validate harness selections. The [canonical format](../reference/canonical-schema.md) stores names only. The CLI and embedded sync always use the six built-ins.
 
 ## Harness SPI dispatch
 

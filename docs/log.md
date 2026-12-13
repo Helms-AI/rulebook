@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Moved all six renderers behind a [typed harness registry](getting-started/overview.md#harness-adapters) and added project and global compatibility tests.
 - Added strict [frontmatter](reference/canonical-schema.md) parsing and serialization contracts with full coverage gates for malformed and valid input.
 - Released `0.9.0`. Preview rule applicability and local hub impact, check rule relationships and review dates, and verify projection writes with rollback on failure. Adds typed SPI dispatch, safer managed sections and complete MCP tool smoke tests.
 - Exercised all 37 [MCP tools](reference/cli-and-mcp.md) over stdio and fixed early shutdown during dashboard watches.
