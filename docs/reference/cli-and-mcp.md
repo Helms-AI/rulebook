@@ -6,8 +6,8 @@ status: stable
 tags: [reference, cli, mcp, tools, resources, dashboard, mcp-apps, sse, env, spi, policies, optimize]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T20:35:00Z"
-stale_after: "2027-06-11T20:35:00Z"
+  at: "2026-12-13T21:55:00Z"
+stale_after: "2027-06-11T21:55:00Z"
 ---
 
 # CLI & MCP Reference
@@ -23,7 +23,7 @@ Most `rules_*` and `hub_subscribe` / `hub_sync` tools accept `scope: "project" |
 | `docs_list` | `docs list [--provider <p>]` | List bundled official provider reference docs; optional `provider` filter (`claude`, `codex`, `antigravity`, `cross-provider`) |
 | `docs_read` | `docs read [--uri <u> \| --provider <p> --topic <t>]` | Read one bundled reference doc in full (with official source URLs) by `uri` or `provider` + `topic` |
 | `docs_search` | `docs search <query> [--provider <p>] [--limit <n>]` | Keyword/tag search across all 16 bundled docs (`limit` default `6`, max `20`) |
-| `docs_matrix` | `docs matrix [<topic>]` | Return targeted cross-provider authoring guidance for `always`, `glob`, `on-demand`, `manual`, `monorepo`, `symlinks`, `budgets`, `execpolicy`, `plugins`, `global`, `hub`, or `all` (default) |
+| `docs_matrix` | `docs matrix [<topic>]` | Return targeted cross-provider authoring guidance for `always`, `glob`, `on-demand`, `manual`, `monorepo`, `symlinks`, `budgets`, `execpolicy`, `plugins`, `global`, `hub`, or `all` (default). The CLI also accepts `overview` for all topics. |
 
 ## Bundled MCP Resources (17)
 

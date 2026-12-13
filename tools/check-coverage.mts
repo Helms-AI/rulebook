@@ -1,6 +1,6 @@
 import { readFileSync, realpathSync } from 'node:fs';
 
-const required = ['lib/transports/archive.mjs', 'lib/transports/types.mjs', 'lib/journal.mjs', 'lib/harness-registry.mjs', 'lib/adapters.mjs', 'lib/frontmatter.mjs', 'lib/globs.mjs', 'lib/governance.mjs', 'lib/transaction.mjs', 'lib/simulation.mts', 'lib/spi-dispatch.mjs'];
+const required = ['lib/docs.mjs', 'lib/optimizers/types.mjs', 'lib/optimizers/interview.mjs', 'lib/transports/archive.mjs', 'lib/transports/types.mjs', 'lib/journal.mjs', 'lib/harness-registry.mjs', 'lib/adapters.mjs', 'lib/frontmatter.mjs', 'lib/globs.mjs', 'lib/governance.mjs', 'lib/transaction.mjs', 'lib/simulation.mts', 'lib/spi-dispatch.mjs'];
 const metrics = ['lines', 'statements', 'functions', 'branches'];
 
 function field(value: unknown, key: string): unknown {

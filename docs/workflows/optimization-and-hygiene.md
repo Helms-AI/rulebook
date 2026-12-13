@@ -6,8 +6,8 @@ status: stable
 tags: [optimize, wizard, hygiene, registry, hubs, storage, policies, nudges]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T20:35:00Z"
-stale_after: "2027-06-11T20:35:00Z"
+  at: "2026-12-13T21:55:00Z"
+stale_after: "2027-06-11T21:55:00Z"
 ---
 
 # Optimization, Machine Registry & Lifecycle Nudges
@@ -47,6 +47,8 @@ node scripts/rulebook.mjs optimize apply --safe-only
 ```
 
 ## Domain Analyzers & Safe Auto-Fixes
+
+Each domain returns a typed scorecard. Scores start at 100. Each error costs 18 points, each warning costs 8 and each informational action costs 3. Semantic review packets cost 4 points each up to a combined 18. Scores stop at zero. Grades A, B, C and D start at 92, 82, 70 and 55 respectively. Lower scores receive F.
 
 | Domain | MCP Tool / CLI | Deterministic Checks & Auto-Fixes | Harness Semantic Review Packets |
 | :--- | :--- | :--- | :--- |

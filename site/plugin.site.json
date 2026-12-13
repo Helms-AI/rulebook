@@ -61,7 +61,7 @@
     {
       "kind": "skill",
       "name": "rulebook-optimize",
-      "summary": "Interactive optimization wizard across rules, storage, machine-tracked hubs, and executable policies with backup-first auto-fixes."
+      "summary": "Interactive optimization wizard with typed scorecards across rules, storage, machine-tracked hubs, and executable policies with backup-first auto-fixes."
     },
     {
       "kind": "skill",
@@ -81,7 +81,7 @@
     {
       "kind": "mcp",
       "name": "rulebook",
-      "summary": "Zero-dependency stdio MCP server exposing 37 tools (rules_simulate, rules_impact, rulebook_open_dashboard, rulebook_dashboard_watch, docs_*, rules_*, hub_*, optimize*, policy_manage, rules_bootstrap/adopt/absorb/restore) with typed hot-reload supervision that checks replacement workers before handoff, SEP-1865 Network Dashboard UI with live SSE & fs.watch updates, and 16 bundled provider reference resources."
+      "summary": "Zero-dependency stdio MCP server exposing 37 tools (rules_simulate, rules_impact, rulebook_open_dashboard, rulebook_dashboard_watch, docs_*, rules_*, hub_*, optimize*, policy_manage, rules_bootstrap/adopt/absorb/restore) with typed hot-reload supervision that checks replacement workers before handoff, SEP-1865 Network Dashboard UI with live SSE & fs.watch updates, and 16 bundled provider reference resources with typed search and matrix queries."
     }
   ],
   "quickstart": [

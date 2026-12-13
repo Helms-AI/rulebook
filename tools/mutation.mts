@@ -5,11 +5,13 @@ import { resolve } from 'node:path';
 interface MutationSuite {
   readonly module: string;
   readonly extension: 'mjs' | 'mts';
+  readonly source?: string;
   readonly testFilter?: string;
 }
 const suites: readonly MutationSuite[] = [
   {module:'harness-registry',extension:'mjs',testFilter:'--test-name-pattern="registry snapshots|all combinations"'},
   {module:'simulation',extension:'mts'},
+  {module:'optimizer-core',source:'optimizers/types',extension:'mjs'},
   {module:'governance',extension:'mjs'},
   {module:'spi-dispatch',extension:'mjs',testFilter:'--test-skip-pattern="exec provider"'},
 ];
@@ -21,7 +23,7 @@ function runSuite(suite: MutationSuite): boolean {
     `test/${suite.module}.test.mts`].filter(Boolean).join(' ');
   const result = spawnSync(process.execPath, [
     resolve('node_modules/@stryker-mutator/core/bin/stryker.js'), 'run',
-    '--mutate', `lib/${suite.module}.${suite.extension}`, '--commandRunner.command', command,
+    '--mutate', `lib/${suite.source ?? suite.module}.${suite.extension}`, '--commandRunner.command', command,
   ], {stdio:'inherit'});
   if (result.error) throw result.error;
   if (!existsSync(report)) throw new Error('No mutation report for ' + suite.module);
