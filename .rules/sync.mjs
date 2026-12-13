@@ -96,18 +96,19 @@ function commitFiles(desired, originals) {
 
 
 // @ts-check
+/** @import {Candidate} from './frontmatter-contracts.mjs' */
 /** @import {Lifecycle, DependencyRule, RuleChecks} from './governance-contracts.mts' */
 const LIFECYCLE_FIELDS = [
   'owner', 'rationale', 'status', 'review_after', 'expires_at', 'requires', 'conflicts_with', 'supersedes',
 ];
 
-/** @param {Lifecycle} meta @param {string} source @returns {string[]} */
+/** @param {Lifecycle | Candidate<Lifecycle>} meta @param {string} source @returns {string[]} */
 function validateLifecycle(meta, source) {
   const errors = [];
   for (const [key, value] of [['owner', meta.owner], ['rationale', meta.rationale]]) {
     if (value !== undefined && (typeof value !== 'string' || !value.trim())) errors.push(`${source}: invalid ${key}`);
   }
-  if (meta.status !== undefined && !['active', 'deprecated'].includes(meta.status)) errors.push(`${source}: invalid status`);
+  if (meta.status !== undefined && meta.status !== 'active' && meta.status !== 'deprecated') errors.push(`${source}: invalid status`);
   for (const [key, value] of [['review_after', meta.review_after], ['expires_at', meta.expires_at]]) {
     if (value === undefined) continue;
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
@@ -181,6 +182,9 @@ function checkRelationships(rules, today = new Date().toISOString().slice(0, 10)
 }
 
 
+// @ts-check
+/** @import {YamlValue, ParsedFields, MarkdownDocument, QuoteOptions, SerializeOptions, SerializedFields, Scalar} from './frontmatter-contracts.mjs' */
+/** @import {RuleChecks} from './governance-contracts.mts' */
 // Zero-dependency strict YAML frontmatter parser and serializer for rulebook.
 
 
@@ -199,6 +203,7 @@ const ALLOWED_RULE_KEYS = new Set([
   ...LIFECYCLE_FIELDS,
 ]);
 
+/** @param {string} raw @returns {string} */
 function stripInlineComment(raw) {
   let quote = null;
   let escaped = false;
@@ -220,13 +225,14 @@ function stripInlineComment(raw) {
       quote = ch;
       continue;
     }
-    if (ch === '#' && (i === 0 || /\s/.test(raw[i - 1]))) {
+    if (ch === '#' && (i === 0 || /\s/.test(raw.charAt(i - 1)))) {
       return raw.slice(0, i).trimEnd();
     }
   }
   return raw.trimEnd();
 }
 
+/** @param {string} raw @param {number} lineNo @param {string[]} errors @returns {YamlValue} */
 function parseScalar(raw, lineNo, errors) {
   const value = stripInlineComment(raw).trim();
   if (value === '') return '';
@@ -236,12 +242,16 @@ function parseScalar(raw, lineNo, errors) {
       errors.push(`Line ${lineNo}: unclosed double-quoted string`);
       return value.slice(1);
     }
+    /** @type {unknown} */
+    let decoded;
     try {
-      return JSON.parse(value);
+      decoded = JSON.parse(value);
     } catch {
-      errors.push(`Line ${lineNo}: invalid escape sequence in double-quoted string`);
-      return value.slice(1, -1);
+      // Report invalid escapes with the original line number below.
     }
+    if (typeof decoded === 'string') return decoded;
+    errors.push(`Line ${lineNo}: invalid escape sequence in double-quoted string`);
+    return value.slice(1, -1);
   }
 
   if (value.startsWith("'")) {
@@ -272,6 +282,7 @@ function parseScalar(raw, lineNo, errors) {
   return value;
 }
 
+/** @param {string} inner @param {number} lineNo @param {string[]} errors @returns {YamlValue[]} */
 function parseInlineArray(inner, lineNo, errors) {
   const trimmed = inner.trim();
   if (!trimmed) return [];
@@ -328,10 +339,12 @@ function parseInlineArray(inner, lineNo, errors) {
 /**
  * Parse optional YAML frontmatter from a Markdown document.
  * Handles UTF-8 BOM and CRLF line endings cleanly.
+ * @param {string} input @returns {MarkdownDocument}
  */
 function parseFrontmatter(input) {
   const hadBom = input.startsWith('\uFEFF');
   const normalized = (hadBom ? input.slice(1) : input).replace(/\r\n/g, '\n');
+  /** @type {string[]} */
   const errors = [];
 
   if (!normalized.startsWith('---\n') && normalized !== '---') {
@@ -348,7 +361,7 @@ function parseFrontmatter(input) {
   const lines = normalized.split('\n');
   let endIndex = -1;
   for (let i = 1; i < lines.length; i += 1) {
-    if (lines[i].trim() === '---') {
+    if (lines[i]?.trim() === '---') {
       endIndex = i;
       break;
     }
@@ -368,37 +381,39 @@ function parseFrontmatter(input) {
 
   const fmLines = lines.slice(1, endIndex);
   const body = lines.slice(endIndex + 1).join('\n').replace(/^\n/, '');
+  /** @type {ParsedFields} */
   const data = {};
-  let activeListKey = null;
+  /** @type {YamlValue[] | null} */
+  let activeList = null;
 
   for (let i = 0; i < fmLines.length; i += 1) {
     const lineNo = i + 2;
-    const rawLine = fmLines[i];
+    const rawLine = String(fmLines[i]);
     const trimmed = rawLine.trim();
 
     if (!trimmed || trimmed.startsWith('#')) continue;
 
     // Block list item under an active key
-    const listMatch = rawLine.match(/^\s+-\s+(.*)$/) || (activeListKey && rawLine.match(/^-\s+(.*)$/));
+    const listMatch = rawLine.match(/^\s+-\s+(.*)$/) || (activeList && rawLine.match(/^-\s+(.*)$/));
     if (listMatch) {
-      if (!activeListKey) {
+      if (!activeList) {
         errors.push(`Line ${lineNo}: list item without parent key`);
         continue;
       }
-      if (!Array.isArray(data[activeListKey])) data[activeListKey] = [];
-      data[activeListKey].push(parseScalar(listMatch[1], lineNo, errors));
+      activeList.push(parseScalar(listMatch[0].trimStart().slice(1).trimStart(), lineNo, errors));
       continue;
     }
 
-    activeListKey = null;
-    const kvMatch = rawLine.match(/^([A-Za-z_][A-Za-z0-9_-]*)\s*:(.*)$/);
+    activeList = null;
+    const kvMatch = rawLine.match(/^[A-Za-z_][A-Za-z0-9_-]*\s*:/);
     if (!kvMatch) {
       errors.push(`Line ${lineNo}: unrecognized YAML line "${trimmed}"`);
       continue;
     }
 
-    const key = kvMatch[1];
-    const rest = kvMatch[2];
+    const separator = rawLine.indexOf(':');
+    const key = rawLine.slice(0, separator).trimEnd();
+    const rest = rawLine.slice(separator + 1);
     const restNoComment = stripInlineComment(rest).trim();
 
     // Multiline block scalar (> or |)
@@ -407,7 +422,7 @@ function parseFrontmatter(input) {
       const blockLines = [];
       let baseIndent = null;
       while (i + 1 < fmLines.length) {
-        const nextLine = fmLines[i + 1];
+        const nextLine = String(fmLines[i + 1]);
         if (nextLine.trim() === '') {
           blockLines.push('');
           i += 1;
@@ -415,8 +430,8 @@ function parseFrontmatter(input) {
         }
         const indentMatch = nextLine.match(/^(\s+)/);
         if (!indentMatch) break;
-        if (baseIndent === null) baseIndent = indentMatch[1].length;
-        if (indentMatch[1].length < baseIndent) break;
+        if (baseIndent === null) baseIndent = indentMatch[0].length;
+        if (indentMatch[0].length < baseIndent) break;
         blockLines.push(nextLine.slice(baseIndent));
         i += 1;
       }
@@ -427,8 +442,8 @@ function parseFrontmatter(input) {
     }
 
     if (restNoComment === '') {
-      data[key] = [];
-      activeListKey = key;
+      activeList = [];
+      data[key] = activeList;
       continue;
     }
 
@@ -448,6 +463,7 @@ function parseFrontmatter(input) {
 /**
  * Safely quote a YAML string scalar.
  * When `alwaysQuote` is true, always outputs a double-quoted JSON-escaped string.
+ * @param {Scalar} value @param {QuoteOptions} [options] @returns {string}
  */
 function quoteYamlString(value, { alwaysQuote = false } = {}) {
   const str = String(value ?? '');
@@ -463,6 +479,7 @@ function quoteYamlString(value, { alwaysQuote = false } = {}) {
 
 /**
  * Serialize a frontmatter object deterministically to a `--- ... ---` block.
+ * @param {SerializedFields} data @param {SerializeOptions} [options] @returns {string}
  */
 function serializeFrontmatter(data, { keyOrder = [], alwaysQuoteKeys = new Set() } = {}) {
   const keys = [
@@ -476,7 +493,7 @@ function serializeFrontmatter(data, { keyOrder = [], alwaysQuoteKeys = new Set()
     if (val === undefined || val === null) continue;
     const forceQuote = alwaysQuoteKeys.has(key);
 
-    if (Array.isArray(val)) {
+    if (typeof val === 'object') {
       if (val.length === 0) continue;
       lines.push(`${key}:`);
       for (const item of val) {
@@ -494,8 +511,10 @@ function serializeFrontmatter(data, { keyOrder = [], alwaysQuoteKeys = new Set()
 
 /**
  * Validate a parsed canonical rule's frontmatter object.
+ * @param {ParsedFields} data @param {string} [relPath] @returns {RuleChecks}
  */
 function validateRuleFrontmatter(data, relPath = '<rule>') {
+  /** @type {string[]} */
   const errors = [];
   const warnings = [];
 
@@ -547,7 +566,7 @@ function validateRuleFrontmatter(data, relPath = '<rule>') {
       errors.push(`${relPath}: "harnesses" must be a non-empty list of: ${VALID_HARNESSES.join(', ')}`);
     } else {
       for (const h of data.harnesses) {
-        if (!VALID_HARNESSES.includes(h)) {
+        if (typeof h !== 'string' || !VALID_HARNESSES.includes(h)) {
           errors.push(`${relPath}: unsupported harness "${h}" (allowed: ${VALID_HARNESSES.join(', ')})`);
         }
       }

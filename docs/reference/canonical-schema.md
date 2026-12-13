@@ -6,8 +6,8 @@ status: stable
 tags: [schema, frontmatter, config, globs, specification]
 generated:
   by: rulebook/0.9.0
-  at: "2026-12-13T20:35:00Z"
-stale_after: "2027-06-11T20:35:00Z"
+  at: "2026-12-13T20:45:00Z"
+stale_after: "2027-06-11T20:45:00Z"
 ---
 
 # Canonical Schema & Frontmatter
@@ -22,7 +22,7 @@ Managed sections preserve text outside their markers. Repair incomplete or repea
 
 ## Canonical Rule Frontmatter (`lib/frontmatter.mjs`)
 
-Rulebook enforces a strict allowlist of 17 YAML frontmatter keys (`ALLOWED_RULE_KEYS`). Unknown keys fail validation and block `sync`.
+Parsing returns a Markdown document with unvalidated YAML fields and line diagnostics. Check both the parser errors and the canonical validation result before using the fields as rule metadata. Rulebook enforces a strict allowlist of 17 YAML frontmatter keys (`ALLOWED_RULE_KEYS`). Unknown keys fail validation and block `sync`.
 
 | Key | Type | Required | Constraints & Behavior |
 | :--- | :--- | :--- | :--- |
