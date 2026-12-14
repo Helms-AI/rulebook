@@ -16,7 +16,7 @@ Rulebook requires **Node.js `>=22`** (standalone `.rules/sync.mjs` runs on Node 
 
 ## 1. Install the Plugin
 
-The GitHub repository is [Helms-AI/marketplace](https://github.com/Helms-AI/marketplace). Use its catalog alias `ryanhelms` when selecting `rulebook@ryanhelms`.
+The GitHub repository is [Helms-AI/marketplace](https://github.com/Helms-AI/marketplace). Use its catalog alias `ryanhelms` when selecting `rulebook@helms-ai`.
 
 ### Claude Code
 
@@ -30,14 +30,14 @@ Or via the CLI:
 
 ```bash
 claude plugin marketplace add Helms-AI/marketplace
-claude plugin install rulebook@ryanhelms
+claude plugin install rulebook@helms-ai
 ```
 
 ### OpenAI Codex
 
 ```bash
 codex plugin marketplace add https://github.com/Helms-AI/marketplace
-# Then enable rulebook@ryanhelms via /plugins
+# Then enable rulebook@helms-ai via /plugins
 ```
 
 ### Google Antigravity

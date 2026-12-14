@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// rulebook-sync-version: 0.11.0
+// rulebook-sync-version: 0.11.1
 // Self-contained rulebook sync script (zero dependencies, Node 18+).
 // Usage: node .rules/sync.mjs [--check] [--force]
 import fs from 'node:fs';

@@ -3,7 +3,7 @@
   "service": {
     "name": "rulebook",
     "toolPrefix": "rulebook",
-    "version": "0.11.0",
+    "version": "0.11.1",
     "description": "Canonical cross-harness rules manager and provider reference MCP server for Claude Code, OpenAI Codex, and Google Antigravity."
   },
   "operations": [

@@ -2,6 +2,8 @@
 
 ## 2026-12-14
 
+- Version 0.11.1 uses the `helms-ai` marketplace name in install commands. The catalog was renamed from `ryanhelms`.
+
 - Adopted `OperationSpec v1` (`operations.spec.json`, vendored in `vendor.json`) declaring all 37 Rulebook MCP tools with CLI paths, access policies, and JSON schemas; added the `RULEBOOK_READ_ONLY=true` read-only guard in `lib/mcp.mjs` and `.mcp.json` (`env_vars`); and added the 5-layer conformance test gate (`test/mcp-kit-conformance.test.mjs`) covering spec validation, read-only gating, live stdio JSON-RPC TCK + CLI/MCP parity, golden schema parity, and real `.mcp.json` launcher smoke testing. See [CLI & MCP Reference](reference/cli-and-mcp.md).
 
 ## 2026-12-13

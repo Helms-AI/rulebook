@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "applied": [
-    "003-marketplace-owner"
+    "003-marketplace-owner",
+    "marketplace.legacy-name"
   ]
 }

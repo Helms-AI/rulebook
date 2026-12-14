@@ -1,5 +1,9 @@
 # Rulebook changelog
 
+## 0.11.1 (2026-12-14)
+
+- Install commands use the `helms-ai` marketplace name. The marketplace catalog was renamed from `ryanhelms`.
+
 ## 0.11.0 (2026-12-13)
 
 - Require explicit project enrollment, audit locked invariants and check Git worktree destinations in supported hooks. Preview adoption through the Worktrees adapter.

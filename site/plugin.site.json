@@ -1,11 +1,11 @@
 {
   "name": "rulebook",
   "displayName": "Rulebook",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "headline": "Write your rules once",
   "summary": "Use the same project and global rules in Claude Code, OpenAI Codex, Google Antigravity, Cursor, GitHub Copilot and Windsurf. Project automation requires explicit initialization. Audit locked worktree paths and check Git destinations in supported hooks.",
   "marketplace": "Helms-AI/marketplace",
-  "marketplaceAlias": "ryanhelms",
+  "marketplaceAlias": "helms-ai",
   "repository": "https://github.com/Helms-AI/rulebook",
   "license": "MIT",
   "customDomain": "rulebook.helms.ai",
@@ -22,7 +22,7 @@
       "label": "OpenAI Codex",
       "harnessPrompt": "Add Helms-AI/marketplace on GitHub to Codex.",
       "command": "codex plugin marketplace add https://github.com/Helms-AI/marketplace",
-      "note": "Enable rulebook@ryanhelms in the plugins menu."
+      "note": "Enable rulebook@helms-ai in the plugins menu."
     },
     {
       "id": "antigravity",
@@ -112,6 +112,11 @@
     }
   ],
   "releases": [
+    {
+      "version": "0.11.1",
+      "date": "2026-12-14",
+      "summary": "Install commands use the helms-ai marketplace name."
+    },
     {
       "version": "0.11.0",
       "date": "2026-12-13",

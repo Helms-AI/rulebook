@@ -52,14 +52,14 @@ Or via the CLI:
 
 ```bash
 claude plugin marketplace add Helms-AI/marketplace
-claude plugin install rulebook@ryanhelms
+claude plugin install rulebook@helms-ai
 ```
 
 ### OpenAI Codex
 
 ```bash
 codex plugin marketplace add https://github.com/Helms-AI/marketplace
-# Then enable rulebook@ryanhelms via /plugins
+# Then enable rulebook@helms-ai via /plugins
 ```
 
 ### Google Antigravity

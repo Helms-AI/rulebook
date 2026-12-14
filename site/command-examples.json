@@ -38,8 +38,8 @@
       }
     ]
   },
-  "claude plugin marketplace add Helms-AI/marketplace\nclaude plugin install rulebook@ryanhelms": "Add Helms-AI/marketplace to Claude Code.\nInstall Rulebook from that marketplace.",
-  "codex plugin marketplace add https://github.com/Helms-AI/marketplace\n# Then enable rulebook@ryanhelms via /plugins": "Add Helms-AI/marketplace on GitHub to Codex.\nShow me how to enable rulebook@ryanhelms in the plugin picker.",
+  "claude plugin marketplace add Helms-AI/marketplace\nclaude plugin install rulebook@helms-ai": "Add Helms-AI/marketplace to Claude Code.\nInstall Rulebook from that marketplace.",
+  "codex plugin marketplace add https://github.com/Helms-AI/marketplace\n# Then enable rulebook@helms-ai via /plugins": "Add Helms-AI/marketplace on GitHub to Codex.\nShow me how to enable rulebook@helms-ai in the plugin picker.",
   "node scripts/rulebook.mjs migrate --repo .\nnode scripts/rulebook.mjs migrate --repo . --apply": {
     "harnessPrompt": "Preview migrating this repository's existing rules to Rulebook.\nApply the migration once I approve it.",
     "steps": [

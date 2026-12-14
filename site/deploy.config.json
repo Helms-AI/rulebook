@@ -3,7 +3,7 @@
   "pluginName": "rulebook",
   "repository": "https://github.com/Helms-AI/rulebook",
   "marketplace": "Helms-AI/marketplace",
-  "marketplaceAlias": "ryanhelms",
+  "marketplaceAlias": "helms-ai",
   "sitePath": "site",
   "pluginPath": ".",
   "cloudflare": {
