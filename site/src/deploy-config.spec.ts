@@ -45,8 +45,8 @@ describe('Local deployment configuration and validation', () => {
     }
   });
 
-  it('uses the organization marketplace while keeping the published catalog alias', () => {
-    const catalog = { marketplace: 'Helms-AI/marketplace', marketplaceAlias: 'ryanhelms' };
+  it('uses the organization marketplace with the helms-ai catalog alias', () => {
+    const catalog = { marketplace: 'Helms-AI/marketplace', marketplaceAlias: 'helms-ai' };
     expect(deploy).toMatchObject(catalog);
     expect(site).toMatchObject(catalog);
     expect(site.harnesses).toEqual(expect.arrayContaining([
@@ -62,7 +62,7 @@ describe('Local deployment configuration and validation', () => {
       expect(configureDeploy(options).config).toMatchObject({
         rulebook: subscription,
         marketplace: 'Helms-AI/marketplace',
-        marketplaceAlias: 'ryanhelms',
+        marketplaceAlias: 'helms-ai',
       });
       const custom = { ...subscription, packs: ['base'], checkInCi: false };
       fs.writeFileSync(path.join(siteDir, 'deploy.config.json'), JSON.stringify({ rulebook: custom }));
